@@ -43,6 +43,15 @@ export const NAV_MENU_CONFIG = [
     position: "main"
   },
   {
+    id: "plan-trip",
+    icon: "📂",
+    href: "https://drive.google.com/drive/folders/1VWUkG2X1vov39PTgWkQhQ_hwFiqz5isg",
+    titleKey: "navPlanTitle",
+    subKey: "navPlanSub",
+    position: "main",
+    external: true
+  },
+  {
     id: "guide",
     href: "guide.html",
     icon: "📖",

@@ -63,7 +63,7 @@ export function renderFeedList({ posts, searchQuery, onEdit, onDelete, onOpenLig
 
   if (filtered.length === 0) {
     container.innerHTML = `
-      <div class="bg-surface border border-[var(--border)] rounded-2xl p-10 text-center space-y-2 animate-fade">
+      <div class="bg-surface border border-[var(--border)] rounded-2xl p-10 text-center space-y-2 animate-fade col-span-full">
         <div class="text-3xl">📸</div>
         <h3 class="text-sm font-bold">${escapeHtml(t("feedEmptyTitle"))}</h3>
         <p class="text-xs text-[var(--text-muted)]">${escapeHtml(t("feedEmptySub"))}</p>

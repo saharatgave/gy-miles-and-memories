@@ -172,7 +172,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   initSharedLayout({
     activePage: "feed",
     subtitleKey: "feedSub",
-    maxWidthClass: "max-w-3xl",
+    maxWidthClass: "max-w-6xl",
     rightActionHtml: `
       <button id="btnOpenNewPost" type="button"
         class="btn-lift btn-add-cta h-9 sm:h-10 px-3.5 sm:px-4 rounded-full bg-accent text-white text-xs sm:text-sm font-semibold hover:opacity-95 flex items-center gap-1.5 shadow-sm">

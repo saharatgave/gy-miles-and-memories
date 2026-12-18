@@ -58,7 +58,7 @@
   <!-- Shared Header, Drawer, Mobile Bottom Bar, PIN Modal, Lightbox & Toast (injected by js/core/layout.js) -->
   <div id="sharedLayoutSlot"></div>
 
-  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-10 sm:pb-12 space-y-8">
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-10 sm:pb-12 space-y-8">
 
     <!-- Page Intro & Quick Jump -->
     <section class="stagger-1 space-y-4">
@@ -495,7 +495,7 @@ anniv_date | 2019-01-05</pre>
               <li data-i18n="guideNote3">Custom Validation &amp; PIN Modal: ฟอร์มใช้ novalidate + คลาส .req-star, .field-invalid, .tag-group-invalid, .field-error และแยก Popup รหัสยืนยัน (#pinModal) ออกมาตอนกดบันทึก/ลบ พร้อมใช้ตัวแปร activePinAction สลับข้อความเป็น btnDeleting ตอนลบ</li>
               <li data-i18n="guideNote4">Lightbox &amp; รูปต้นฉบับใน Drive: js/core/layout.js มีฟังก์ชัน getOriginalImageUrl(src) แปลงลิงก์ Drive Thumbnail (?id=...) เป็นลิงก์เปิดไฟล์ต้นฉบับ drive.google.com/file/d/&lt;id&gt;/view สำหรับปุ่ม btnOpenOriginal</li>
               <li data-i18n="guideNote5">กฎข้อความด้านความปลอดภัย: ห้ามเขียนคำใบ้ที่มาของรหัสยืนยันไว้ในช่องกรอกรหัส, Popup ยืนยันการลบ หรือข้อความ Error ทั้งฝั่ง TH และ EN</li>
-              <li data-i18n="guideNote6">การผูกหน้านี้เข้ากับ layout.js: guide.html เรียก initSharedLayout({ activePage: "guide", subtitleKey: "guideSub", showLoveBadge: false, maxWidthClass: "max-w-5xl", rightActionHtml: ... }) และใช้ data-i18n ข้อความล้วนเท่านั้นเพื่อให้ปลอดภัยกับทั้ง textContent และ innerHTML</li>
+              <li data-i18n="guideNote6">การผูกหน้านี้เข้ากับ layout.js: guide.html เรียก initSharedLayout({ activePage: "guide", subtitleKey: "guideSub", showLoveBadge: false, maxWidthClass: "max-w-6xl", rightActionHtml: ... }) และใช้ data-i18n ข้อความล้วนเท่านั้นเพื่อให้ปลอดภัยกับทั้ง textContent และ innerHTML</li>
             </ul>
           </div>
         </details>
@@ -563,7 +563,7 @@ anniv_date | 2019-01-05</pre>
       activePage: "guide",
       subtitleKey: "guideSub",
       showLoveBadge: false,
-      maxWidthClass: "max-w-5xl",
+      maxWidthClass: "max-w-6xl",
       rightActionHtml: `
         <a href="index.html" data-i18n="btnBackMap"
           class="btn-lift h-9 sm:h-10 px-3.5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-95 flex items-center">

@@ -237,13 +237,14 @@ export function initSharedLayout({
         ? "bg-accentSoft text-accent font-semibold"
         : "hover:bg-subtle text-[var(--text-primary)] font-medium";
       return `
-        <a href="${item.href}" data-nav-id="${item.id}"
+        <a href="${item.href}" data-nav-id="${item.id}" ${item.external ? 'target="_blank" rel="noopener noreferrer"' : ""}
           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm ${cls}">
           <span class="text-base">${item.icon}</span>
           <div class="flex-1 min-w-0">
             <div data-i18n="${item.titleKey}" class="text-xs sm:text-sm truncate">${t(item.titleKey)}</div>
             <div data-i18n="${item.subKey}" class="text-[11px] font-normal opacity-80 truncate">${t(item.subKey)}</div>
           </div>
+          ${item.external ? '<span class="text-xs text-[var(--text-muted)] shrink-0" aria-hidden="true">↗</span>' : ""}
         </a>`;
     }).join("");
 
@@ -255,13 +256,14 @@ export function initSharedLayout({
         ? "border-[var(--accent)] bg-accentSoft text-accent"
         : "border-[var(--border)] hover:border-[var(--accent)] hover:bg-subtle text-[var(--text-primary)]";
       return `
-        <a href="${item.href}" data-nav-id="${item.id}"
+        <a href="${item.href}" data-nav-id="${item.id}" ${item.external ? 'target="_blank" rel="noopener noreferrer"' : ""}
           class="flex items-center gap-3 px-3 py-2.5 rounded-xl border font-semibold text-sm ${cls}">
           <span class="text-base">${item.icon}</span>
           <div class="flex-1 min-w-0">
             <div data-i18n="${item.titleKey}" class="text-xs sm:text-sm truncate">${t(item.titleKey)}</div>
             <div data-i18n="${item.subKey}" class="text-[11px] font-normal opacity-80 truncate">${t(item.subKey)}</div>
           </div>
+          ${item.external ? '<span class="text-xs text-[var(--text-muted)] shrink-0" aria-hidden="true">↗</span>' : ""}
         </a>`;
     }).join("");
 
