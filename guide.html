@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guide &amp; Dev Notes — GY | Miles &amp; Memories</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="favicon.png" />
+  <meta id="metaThemeColor" name="theme-color" content="#0ea5e9" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Thai"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            num: ['"Plus Jakarta Sans"', '"IBM Plex Sans Thai"', 'sans-serif'],
+          },
+          colors: {
+            surface: 'var(--bg-surface)',
+            page: 'var(--bg-page)',
+            subtle: 'var(--bg-subtle)',
+            accent: 'var(--accent)',
+            accentSoft: 'var(--accent-soft)',
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="css/theme.css" />
+
+  <!-- Minimal Guide-Only Styles (ไม่ทับตัวแปรสีใน css/theme.css) -->
+  <style>
+    .anchor-offset { scroll-margin-top: 84px; }
+
+    details.dev-card > summary { list-style: none; cursor: pointer; }
+    details.dev-card > summary::-webkit-details-marker { display: none; }
+    details.dev-card .chevron { transition: transform 0.2s ease; }
+    details.dev-card[open] .chevron { transform: rotate(180deg); }
+
+    pre::-webkit-scrollbar { height: 6px; width: 6px; }
+    pre::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-page text-[var(--text-primary)] font-sans antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
+
+  <!-- Shared Header, Drawer, Mobile Bottom Bar, PIN Modal, Lightbox & Toast (injected by js/core/layout.js) -->
+  <div id="sharedLayoutSlot"></div>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-10 sm:pb-12 space-y-8">
+
+    <!-- Page Intro & Quick Jump -->
+    <section class="stagger-1 space-y-4">
+      <div class="space-y-1.5">
+        <span data-i18n="guideBadge"
+          class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-accentSoft text-accent">
+          📖 Guide Book
+        </span>
+        <h1 data-i18n="guidePageTitle" class="text-2xl sm:text-3xl font-bold tracking-tight">
+          คู่มือการใช้งานเว็บ
+        </h1>
+        <p data-i18n="guidePageDesc" class="text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed">
+          ด้านบนเป็นวิธีใช้งานแบบง่ายๆ อ่านแป๊บเดียวใช้เป็นเลย ส่วนด้านล่างแยกไว้เฉพาะสำหรับ Dev เอาไว้เปิดดูกันลืมเวลาแก้ไขระบบครับ
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <a href="#user-guide" data-i18n="guideJumpUser"
+          class="btn-lift inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold shadow-sm hover:opacity-95">
+          ✨ วิธีใช้เว็บ (ง่ายๆ)
+        </a>
+        <a href="#dev-guide" data-i18n="guideJumpDev"
+          class="btn-lift inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface border border-[var(--border)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-secondary)] hover:text-accent">
+          🛠️ สำหรับ Dev (กันลืม)
+        </a>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 1: วิธีใช้เว็บแบบง่ายๆ (Simple Everyday User Guide)
+         ไม่ใส่ศัพท์โค้ด และไม่บอกคำใบ้รหัสยืนยัน
+         ====================================================================== -->
+    <section id="user-guide" class="anchor-offset stagger-2 space-y-5">
+      <div class="flex items-center gap-3">
+        <span class="w-9 h-9 rounded-2xl bg-accentSoft text-accent flex items-center justify-center font-num font-bold text-sm shrink-0">1</span>
+        <div>
+          <h2 data-i18n="guideSec1Title" class="text-lg sm:text-xl font-bold">
+            วิธีใช้เว็บแบบง่ายๆ
+          </h2>
+          <p data-i18n="guideSec1Sub" class="text-xs text-[var(--text-muted)]">
+            สรุปเฉพาะปุ่มที่ใช้บ่อย แตะไม่กี่ทีก็บันทึกความทรงจำได้แล้ว
+          </p>
+        </div>
+      </div>
+
+      <!-- 3-Step Quick Start -->
+      <div class="bg-surface border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4">
+        <h3 data-i18n="guideQuickTitle" class="text-sm font-bold flex items-center gap-2">
+          🚀 เริ่มใช้งานใน 3 ขั้นตอน
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-accent text-white font-num font-bold text-xs flex items-center justify-center shrink-0">1</span>
+            <div>
+              <div data-i18n="guideStep1Title" class="text-sm font-semibold">เปิดเว็บแล้วดูได้เลย</div>
+              <p data-i18n="guideStep1Desc" class="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                ข้อมูลทั้งหมดอยู่บนออนไลน์ เปิดจากมือถือหรือคอมก็เห็นตรงกันหมด
+              </p>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-accent text-white font-num font-bold text-xs flex items-center justify-center shrink-0">2</span>
+            <div>
+              <div data-i18n="guideStep2Title" class="text-sm font-semibold">กดปุ่ม + เพื่อบันทึก</div>
+              <p data-i18n="guideStep2Desc" class="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                เพิ่มทริปใหม่ในหน้าแผนที่ หรือโพสต์รูปใหม่ในหน้าฟีดได้ทันที
+              </p>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-accent text-white font-num font-bold text-xs flex items-center justify-center shrink-0">3</span>
+            <div>
+              <div data-i18n="guideStep3Title" class="text-sm font-semibold">ใส่รหัสยืนยันตอนกดเซฟ</div>
+              <p data-i18n="guideStep3Desc" class="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                หน้าต่างใส่รหัสจะเด้งขึ้นมาตอนกดบันทึกหรือลบ กันคนอื่นเผลอกดเล่นครับ
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simple Feature Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+        <!-- Card 1: Navigation -->
+        <article class="bg-surface border border-[var(--border)] rounded-2xl p-5 space-y-2">
+          <h3 data-i18n="guideCardNavTitle" class="text-sm font-bold text-accent">
+            📱 การกดเมนู (มือถือ &amp; คอม)
+          </h3>
+          <p data-i18n="guideCardNavMobile" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            บนมือถือ: ดูแถบด้านล่างจอ — กด "หน้าหลัก" เพื่อกลับแผนที่, กดปุ่ม + ตรงกลางเพื่อเพิ่มรายการ (เปลี่ยนให้เองตามหน้าที่เปิด), และกด "อื่นๆ" เพื่อเปิดเมนูสลับหน้าหรือตั้งค่าภาษาและสีธีม
+          </p>
+          <p data-i18n="guideCardNavDesktop" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            บนคอม / แท็บเล็ต: ปุ่มทั้งหมดอยู่แถบบนจอครบ กดสลับหน้าจากปุ่มเมนู 3 ขีดข้างชื่อเว็บได้เลย
+          </p>
+        </article>
+
+        <!-- Card 2: Maps & Filter -->
+        <article class="bg-surface border border-[var(--border)] rounded-2xl p-5 space-y-2">
+          <h3 data-i18n="guideCard1Title" class="text-sm font-bold text-accent">
+            🗺️ ดูแผนที่ &amp; กรองทริป
+          </h3>
+          <p data-i18n="guideCard1Desc" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            เลือกดูได้ทั้งแผนที่ประเทศไทย (77 จังหวัด) และแผนที่โลก ที่ไหนไปบ่อยสีจะยิ่งเข้มขึ้น แตะที่จังหวัดบนแผนที่เพื่อดูเฉพาะทริปของจังหวัดนั้น หรือใช้ช่องค้นหาและตัวกรองหมวดหมู่ด้านล่างได้เลย
+          </p>
+        </article>
+
+        <!-- Card 3: Add / Edit Trip -->
+        <article class="bg-surface border border-[var(--border)] rounded-2xl p-5 space-y-2">
+          <h3 data-i18n="guideCard2Title" class="text-sm font-bold text-accent">
+            ➕ เพิ่มทริปในไทย / ต่างประเทศ
+          </h3>
+          <p data-i18n="guideCard2Desc" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            ถ้าเลือก "ไทย" จะมีรายการ 77 จังหวัดให้เลือกทันที ถ้าเปลี่ยนเป็นประเทศอื่น ช่องจะเปลี่ยนให้พิมพ์ชื่อเมืองหรือเขตเองได้อย่างอิสระ และต้องเลือกหมวดหมู่อย่างน้อย 1 หมวดก่อนกดบันทึก
+          </p>
+        </article>
+
+        <!-- Card 4: Note vs Remark -->
+        <article class="bg-surface border border-[var(--border)] rounded-2xl p-5 space-y-2">
+          <h3 data-i18n="guideCard3Title" class="text-sm font-bold text-accent">
+            📝 ความต่างของ Note และ Remark
+          </h3>
+          <p data-i18n="guideCard3Desc" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            ช่อง Note ใช้จดความประทับใจหรือเรื่องราวของทริปนั้น ส่วนช่อง Remark แยกไว้สำหรับหมายเหตุเสริม เช่น ทริปครอบครัว หรือโน้ตสั้นๆ ที่อยากแยกไว้อีกบรรทัด
+          </p>
+        </article>
+
+        <!-- Card 5: Feed -->
+        <article class="bg-surface border border-[var(--border)] rounded-2xl p-5 space-y-2">
+          <h3 data-i18n="guideCardFeedTitle" class="text-sm font-bold text-accent">
+            📸 ฟีดรูปภาพ &amp; ดูรูปขนาดจริง
+          </h3>
+          <p data-i18n="guideCardFeedDesc" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            เข้าหน้า Feed เพื่อโพสต์รูปภาพหลายใบพร้อมแคปชันและสถานที่เก็บเป็นความทรงจำได้ กดที่รูปเพื่อดูภาพใหญ่ และกดปุ่มเปิดรูปขนาดจริงหากต้องการดูไฟล์ชัดเต็มขนาด
+          </p>
+        </article>
+
+        <!-- Card 6: Language & Theme -->
+        <article class="bg-surface border border-[var(--border)] rounded-2xl p-5 space-y-2">
+          <h3 data-i18n="guideCard4Title" class="text-sm font-bold text-accent">
+            🌐 สลับภาษา TH/EN &amp; โหมดสี
+          </h3>
+          <p data-i18n="guideCard4Desc" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            เปลี่ยนได้ 2 ภาษา (ไทย / อังกฤษ) และ 2 โหมดสี: โหมดสว่าง (โทนฟ้า) กับโหมดมืด (โทนชมพู) — บนคอมกดจากแถบบน ส่วนบนมือถืออยู่ในเมนู "อื่นๆ" ด้านล่างครับ ค่าที่เลือกจะจำข้ามทุกหน้าให้อัตโนมัติ
+          </p>
+        </article>
+
+      </div>
+
+      <!-- Simple User Tip -->
+      <div class="rounded-2xl bg-accentSoft/60 border border-[var(--accent)]/25 px-4 py-3.5 flex items-start gap-3 text-xs text-[var(--text-secondary)]">
+        <span class="text-base leading-none mt-0.5">💡</span>
+        <p data-i18n="guideUserTip" class="leading-relaxed">
+          เคล็ดลับ: แนะนำให้กด "เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen) บนมือถือ จะเปิดใช้งานง่ายและหน้าตาเหมือนแอปจริงๆ เลยครับ ถ้ากดบันทึกแล้วข้อมูลหรือรูปยังไม่อัปเดต ลองรีเฟรชหน้าเว็บ 1 ครั้ง
+        </p>
+      </div>
+    </section>
+
+    <!-- Divider -->
+    <div class="pt-1">
+      <div class="border-t border-dashed border-[var(--border)]"></div>
+    </div>
+
+    <!-- ======================================================================
+         SECTION 2: สำหรับ Dev (Developer Reference & Maintenance Notes)
+         แยกออกจากคู่มือผู้ใช้ชัดเจน — ใช้เปิดดูกันลืมเวลาปรับปรุงโค้ด/ฐานข้อมูล
+         ====================================================================== -->
+    <section id="dev-guide" class="anchor-offset stagger-3 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="w-9 h-9 rounded-2xl bg-subtle border border-[var(--border)] text-[var(--text-primary)] flex items-center justify-center font-num font-bold text-sm shrink-0">2</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 data-i18n="guideSec2Title" class="text-lg sm:text-xl font-bold">สำหรับ Dev</h2>
+              <span data-i18n="guideDevBadge"
+                class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-subtle border border-[var(--border)] text-[var(--text-muted)]">
+                Dev Only · กันลืม
+              </span>
+            </div>
+            <p data-i18n="guideSec2Sub" class="text-xs text-[var(--text-muted)]">
+              จุดแก้ Config, โครงสร้างไฟล์, Google Drive, Google Sheet, Apps Script และเช็กลิสต์แก้บั๊ก (ผู้ใช้งานทั่วไปข้ามส่วนนี้ได้เลย)
+            </p>
+          </div>
+        </div>
+
+        <button id="btnToggleAllDev" type="button"
+          class="self-start sm:self-auto h-8 px-3.5 rounded-full border border-[var(--border)] bg-surface hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-secondary)] hover:text-accent transition-colors shrink-0">
+          <span data-i18n="guideExpandAll">ขยายทั้งหมด</span>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+
+        <!-- DEV 1: Config Reference Table (based on current guide_2.html) -->
+        <details class="dev-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden" open>
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">⚙️</span>
+              <div class="min-w-0">
+                <h3 data-i18n="guideDev1Title" class="text-sm font-bold">1. จุดแก้ไข Config ทั้งหมด (เปิดดูกันลืม)</h3>
+                <p data-i18n="guideDev1Sub" class="text-[11px] text-[var(--text-muted)]">รวมไฟล์หลักที่ต้องแก้บ่อยในโครงสร้าง Modular ปัจจุบัน</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-2 border-t border-[var(--border)] space-y-3">
+            <div class="overflow-x-auto border border-[var(--border)] rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-subtle text-[var(--text-secondary)]">
+                  <tr>
+                    <th data-i18n="guideThItem" class="px-4 py-2.5 border-b border-[var(--border)]">สิ่งที่ต้องการแก้</th>
+                    <th data-i18n="guideThFile" class="px-4 py-2.5 border-b border-[var(--border)]">ไฟล์ / ตำแหน่ง</th>
+                    <th data-i18n="guideThHow" class="px-4 py-2.5 border-b border-[var(--border)]">วิธีแก้ไข</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)]">
+                  <tr>
+                    <td data-i18n="guideCfg1Item" class="px-4 py-3 font-semibold">Google Apps Script URL</td>
+                    <td class="px-4 py-3 font-mono text-accent whitespace-nowrap">js/core/config.js</td>
+                    <td data-i18n="guideCfg1How" class="px-4 py-3 text-[var(--text-secondary)]">แก้ค่า APP_CONFIG.GAS_WEB_APP_URL ให้ตรงกับ Web App URL ของ Deployment ที่ใช้งานจริง</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideCfg2Item" class="px-4 py-3 font-semibold">เพิ่มเมนูระบบใหม่ใน Drawer</td>
+                    <td class="px-4 py-3 font-mono text-accent whitespace-nowrap">js/core/config.js</td>
+                    <td data-i18n="guideCfg2How" class="px-4 py-3 text-[var(--text-secondary)]">เพิ่มรายการใน NAV_MENU_CONFIG — จะแสดงครบทุกหน้าอัตโนมัติผ่าน js/core/layout.js</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideCfg3Item" class="px-4 py-3 font-semibold">ประเทศ / จังหวัด / หมวดหมู่</td>
+                    <td class="px-4 py-3 font-mono text-accent whitespace-nowrap">js/core/config.js</td>
+                    <td data-i18n="guideCfg3How" class="px-4 py-3 text-[var(--text-secondary)]">แก้รายการและชื่อ TH/EN ใน DROPDOWN_CONFIG (countries, provinces, categories)</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideCfg4Item" class="px-4 py-3 font-semibold">รหัสยืนยัน (PIN) &amp; วันครบรอบ</td>
+                    <td data-i18n="guideCfg4File" class="px-4 py-3 font-mono text-accent whitespace-nowrap">Google Sheet (Config)</td>
+                    <td data-i18n="guideCfg4How" class="px-4 py-3 text-[var(--text-secondary)]">แก้แถว pin และ anniv_date ใช้ร่วมกันทั้งหน้าแผนที่และหน้าฟีด (ดู/แก้ในชีตโดยตรง ห้ามใส่รหัสจริงหรือคำใบ้ไว้ในโค้ดหน้าเว็บ)</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideCfg5Item" class="px-4 py-3 font-semibold">ข้อความ 2 ภาษา (TH / EN)</td>
+                    <td class="px-4 py-3 font-mono text-accent whitespace-nowrap">js/core/i18n.js</td>
+                    <td data-i18n="guideCfg5How" class="px-4 py-3 text-[var(--text-secondary)]">เพิ่ม/แก้คีย์ให้ตรงกันทั้งในหมวด th และ en (ระวังอย่าให้มีคีย์ซ้ำในหมวดเดียวกัน)</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideCfg6Item" class="px-4 py-3 font-semibold">โฟลเดอร์เก็บรูปหน้าฟีด</td>
+                    <td class="px-4 py-3 font-mono text-accent whitespace-nowrap">gas/PostsService.gs</td>
+                    <td data-i18n="guideCfg6How" class="px-4 py-3 text-[var(--text-secondary)]">ปัจจุบันรูปจาก feed.html เซฟลงโฟลเดอร์ GY_Feed_Photos อัตโนมัติ (ดูแผนจัดระเบียบ GYWebsite/ ในหัวข้อ 3)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <!-- DEV 2: Project Structure -->
+        <details class="dev-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🧩</span>
+              <div class="min-w-0">
+                <h3 data-i18n="guideDev2Title" class="text-sm font-bold">2. โครงสร้างไฟล์โปรเจกต์ (Frontend &amp; gas/)</h3>
+                <p data-i18n="guideDev2Sub" class="text-[11px] text-[var(--text-muted)]">แยกของส่วนกลาง (core) ออกจากแต่ละระบบ (features)</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-2 border-t border-[var(--border)] space-y-3 text-xs">
+            <div class="relative">
+              <button type="button" data-copy-target="codeFrontendTree" data-i18n="guideCopyBtn"
+                class="copy-btn absolute right-2.5 top-2.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white transition-colors">
+                Copy
+              </button>
+              <pre id="codeFrontendTree" class="rounded-xl bg-slate-900 text-slate-100 dark:bg-black/50 border border-[var(--border)] p-4 pr-16 font-mono text-[11.5px] leading-relaxed overflow-x-auto">gy-miles-and-memories/
+├── index.html                  # Travel Atlas (Map &amp; Timeline)
+├── feed.html                   # Photo Feed &amp; Gallery
+├── guide.html                  # Guide Book &amp; Dev Notes (this page)
+├── favicon.png
+├── css/
+│   ├── theme.css               # Light/Dark tokens, validation, animations, bottom-bar safe area
+│   └── feed.css                # Photo grid &amp; feed-specific styling
+├── gas/
+│   ├── Code.gs                 # Main Router (doGet / doPost)
+│   ├── TripsService.gs         # Trips CRUD &amp; Sheet handling
+│   └── PostsService.gs         # Feed CRUD &amp; Google Drive photo upload
+└── js/
+    ├── core/                   # Shared across all pages
+    │   ├── config.js           # APP_CONFIG, NAV_MENU_CONFIG, DROPDOWN_CONFIG
+    │   ├── prefs.js            # Theme &amp; Language sync across pages
+    │   ├── i18n.js             # TH / EN dictionary
+    │   ├── api.js              # Strict Cloud-Only GAS fetch client
+    │   ├── validation.js       # Custom form validation helpers
+    │   └── layout.js           # Top bar, Bottom bar, Drawer, PIN Modal, Lightbox, Toast
+    └── features/               # Isolated per feature
+        ├── atlas/              # atlas-app.js, atlas-maps.js, atlas-ui.js
+        └── feed/               # feed-app.js, feed-ui.js, feed-media.js</pre>
+            </div>
+            <p data-i18n="guideDev2Note" class="text-[var(--text-secondary)] leading-relaxed">
+              วิธีเพิ่มระบบใหม่ในอนาคต: สร้างไฟล์ HTML หน้าใหม่ (วาง sharedLayoutSlot และเรียก initSharedLayout จาก js/core/layout.js), สร้างโฟลเดอร์ย่อยใน js/features/, แล้วเพิ่มรายการเมนู 1 รายการใน NAV_MENU_CONFIG ของ js/core/config.js
+            </p>
+          </div>
+        </details>
+
+        <!-- DEV 3: Google Drive Folder Structure -->
+        <details class="dev-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🗂️</span>
+              <div class="min-w-0">
+                <h3 data-i18n="guideDev3Title" class="text-sm font-bold">3. โครงสร้าง Google Drive (GYWebsite/) &amp; สิทธิ์การแชร์</h3>
+                <p data-i18n="guideDev3Sub" class="text-[11px] text-[var(--text-muted)]">แยกโฟลเดอร์ Private ออกจากโฟลเดอร์รูปภาพที่แชร์ลิงก์</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-2 border-t border-[var(--border)] space-y-3 text-xs">
+            <div class="relative">
+              <button type="button" data-copy-target="codeDriveTree" data-i18n="guideCopyBtn"
+                class="copy-btn absolute right-2.5 top-2.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white transition-colors">
+                Copy
+              </button>
+              <pre id="codeDriveTree" class="rounded-xl bg-slate-900 text-slate-100 dark:bg-black/50 border border-[var(--border)] p-4 pr-16 font-mono text-[11.5px] leading-relaxed overflow-x-auto">GYWebsite/                      # Private (Restricted)
+├── 01_Database/                # Private — GY_Miles_and_Memories (Google Sheet)
+├── 02_Media/                   # Share files inside only: Anyone with link (View)
+│   ├── Trip/                   # Photos from index.html
+│   └── Post/                   # Photos from feed.html
+├── 03_SourceCode/              # Private — Origin code backup
+│   ├── current/                # Latest live source code
+│   ├── archive/                # Zip backups (e.g. gy-web_YYYY-MM-DD.zip)
+│   └── gas/                    # Backup of .gs files
+└── 04_Assets_and_Docs/         # Private
+    ├── Brand/                  # Logo SVG, fonts, theme colors, favicon
+    └── Notes/                  # GitHub links, deploy URLs, future ideas</pre>
+            </div>
+            <ul class="list-disc list-inside text-[var(--text-secondary)] space-y-1.5 leading-relaxed">
+              <li data-i18n="guideDev3Point1">เปิดแชร์ "ทุกคนที่มีลิงก์สามารถดูได้ (Anyone with link: View)" เฉพาะไฟล์รูปในโซน Media เท่านั้น ส่วน Database และ SourceCode ต้องเป็น Restricted เสมอ</li>
+              <li data-i18n="guideDev3Point2">หมายเหตุโค้ดปัจจุบัน: PostsService.gs เดิมชี้ไปที่โฟลเดอร์ GY_Feed_Photos หากย้ายมาใช้ GYWebsite/02_Media/Trip และ Post ให้แก้ฟังก์ชัน getOrCreateDriveSubFolder_ ให้เข้าไปที่ 02_Media ก่อนสร้างโฟลเดอร์ย่อย</li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- DEV 4: Google Sheets Schema -->
+        <details class="dev-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">📊</span>
+              <div class="min-w-0">
+                <h3 data-i18n="guideDev4Title" class="text-sm font-bold">4. โครงสร้างแท็บ Google Sheets (Config / Trips / Posts)</h3>
+                <p data-i18n="guideDev4Sub" class="text-[11px] text-[var(--text-muted)]">หัวคอลัมน์อ้างอิงและข้อจำกัดของชีต</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-2 border-t border-[var(--border)] space-y-3 text-xs text-[var(--text-secondary)]">
+            <div class="space-y-1.5">
+              <div data-i18n="guideSheetConfigLabel" class="font-bold text-accent">แท็บ Config (คอลัมน์ A–B)</div>
+              <pre class="rounded-xl bg-subtle border border-[var(--border)] p-3 font-mono text-[11.5px] text-[var(--text-primary)] overflow-x-auto">key        | value
+pin        | (view/edit directly in Google Sheet)
+anniv_date | 2019-01-05</pre>
+            </div>
+            <div class="space-y-1.5">
+              <div data-i18n="guideSheetTripsLabel" class="font-bold text-accent">แท็บ Trips (คอลัมน์หลัก)</div>
+              <div class="relative">
+                <button type="button" data-copy-target="codeTripHeaders" data-i18n="guideCopyBtn"
+                  class="copy-btn absolute right-2 top-2 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-medium text-white">
+                  Copy
+                </button>
+                <pre id="codeTripHeaders" class="rounded-xl bg-slate-900 text-slate-100 dark:bg-black/50 border border-[var(--border)] p-3.5 pr-14 font-mono text-[11.5px] overflow-x-auto">id | country | province | place | date | tag | note | remark | image</pre>
+              </div>
+              <p data-i18n="guideSheetTripsNote" class="leading-relaxed">
+                ทริปในประเทศใช้ค่า country เป็น "ไทย" และรูปแบบวันที่ YYYY-MM-DD (หากเพิ่มคอลัมน์เสริม เช่น timestamp ต้องอัปเดตให้ตรงกับ gas/TripsService.gs ด้วย)
+              </p>
+            </div>
+            <p data-i18n="guideSheetPostsNote" class="leading-relaxed">
+              แท็บ Posts: เก็บลิงก์รูปภาพจาก Google Drive แทนการเก็บ Base64 ลงเซลล์ตรงๆ เพื่อเลี่ยงขีดจำกัด 50,000 ตัวอักษรต่อเซลล์ของ Google Sheet และช่วยให้หน้าฟีดโหลดไวขึ้น
+            </p>
+          </div>
+        </details>
+
+        <!-- DEV 5: Apps Script Update & Deployment (Updated from guide_2.html) -->
+        <details class="dev-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">☁️</span>
+              <div class="min-w-0">
+                <h3 data-i18n="guideDev5Title" class="text-sm font-bold">5. วิธีอัปเดต Google Apps Script (รองรับแผนที่ + ฟีดรูปภาพ)</h3>
+                <p data-i18n="guideDev5Sub" class="text-[11px] text-[var(--text-muted)]">Code.gs, TripsService.gs, PostsService.gs และการ Deploy เวอร์ชันใหม่</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-2 border-t border-[var(--border)] space-y-2.5 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <ol class="list-decimal list-inside space-y-2">
+              <li data-i18n="guideGasStep1">เปิดโปรเจกต์ Apps Script เดิมที่ผูกกับ Google Sheet ของคุณ (ระวังอย่าแก้ผิดตัวระหว่าง Deployment ชื่อคล้ายกันอย่าง GY Trip script กับ GY Trip Script base)</li>
+              <li data-i18n="guideGasStep2">นำโค้ดจาก gas/Code.gs ไปวางทับไฟล์ Code.gs เดิม</li>
+              <li data-i18n="guideGasStep3">กดปุ่ม + ข้างเมนู Files เพื่อสร้างไฟล์สคริปต์เพิ่ม 2 ไฟล์ชื่อ TripsService และ PostsService แล้ววางโค้ดจาก gas/TripsService.gs และ gas/PostsService.gs ตามลำดับ</li>
+              <li data-i18n="guideGasStep4">กด Save (Ctrl + S) แล้วไปที่ Deploy &gt; Manage deployments &gt; แก้ไข (รูปดินสอ) &gt; เลือก New version &gt; กด Deploy (ครั้งแรกที่อัปโหลดรูปเข้า Drive ระบบจะขอสิทธิ์ Drive ให้กด Allow)</li>
+              <li data-i18n="guideGasStep5">ห้ามกด Run ฟังก์ชัน setupInitialSheets ทับ Google Sheet ที่มีข้อมูลจริงแล้ว ใช้เฉพาะตอนสร้างชีตใหม่เอี่ยมเท่านั้น</li>
+            </ol>
+          </div>
+        </details>
+
+        <!-- DEV 6: Technical Notes & Conventions -->
+        <details class="dev-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🧠</span>
+              <div class="min-w-0">
+                <h3 data-i18n="guideDev6Title" class="text-sm font-bold">6. โน้ตเทคนิคสำคัญฝั่งหน้าเว็บ (กันลืมเวลาแก้โค้ด)</h3>
+                <p data-i18n="guideDev6Sub" class="text-[11px] text-[var(--text-muted)]">Cloud-Only, Responsive Nav, Validation, Lightbox &amp; Security</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-2 border-t border-[var(--border)] space-y-2.5 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <ul class="list-disc list-inside space-y-2">
+              <li data-i18n="guideNote1">Strict Cloud-Only: ไม่มี localStorage สำหรับเก็บข้อมูลทริป (js/core/prefs.js ซิงก์เฉพาะค่า Theme กับภาษา TH/EN ข้ามหน้า) ถ้าไม่มี URL ใน config.js เว็บจะแจ้งเตือนให้ตั้งค่าแทน</li>
+              <li data-i18n="guideNote2">Responsive Nav &amp; Safe Area: จอเล็ก (&lt; md) ใช้ App-Style Bottom Bar 3 ปุ่ม + padding-bottom แบบ env(safe-area-inset-bottom) ใน css/theme.css และย้ายปุ่ม TH/EN กับธีมไปอยู่ล่าง Drawer เหนือลิงก์ Guide ส่วนจอ PC/Tablet (md+) ซ่อน Bottom Bar แล้วใช้ Top Bar เต็ม</li>
+              <li data-i18n="guideNote3">Custom Validation &amp; PIN Modal: ฟอร์มใช้ novalidate + คลาส .req-star, .field-invalid, .tag-group-invalid, .field-error และแยก Popup รหัสยืนยัน (#pinModal) ออกมาตอนกดบันทึก/ลบ พร้อมใช้ตัวแปร activePinAction สลับข้อความเป็น btnDeleting ตอนลบ</li>
+              <li data-i18n="guideNote4">Lightbox &amp; รูปต้นฉบับใน Drive: js/core/layout.js มีฟังก์ชัน getOriginalImageUrl(src) แปลงลิงก์ Drive Thumbnail (?id=...) เป็นลิงก์เปิดไฟล์ต้นฉบับ drive.google.com/file/d/&lt;id&gt;/view สำหรับปุ่ม btnOpenOriginal</li>
+              <li data-i18n="guideNote5">กฎข้อความด้านความปลอดภัย: ห้ามเขียนคำใบ้ที่มาของรหัสยืนยันไว้ในช่องกรอกรหัส, Popup ยืนยันการลบ หรือข้อความ Error ทั้งฝั่ง TH และ EN</li>
+              <li data-i18n="guideNote6">การผูกหน้านี้เข้ากับ layout.js: guide.html เรียก initSharedLayout({ activePage: "guide", subtitleKey: "guideSub", showLoveBadge: false, maxWidthClass: "max-w-5xl", rightActionHtml: ... }) และใช้ data-i18n ข้อความล้วนเท่านั้นเพื่อให้ปลอดภัยกับทั้ง textContent และ innerHTML</li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- DEV 7: Troubleshooting -->
+        <details class="dev-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🩺</span>
+              <div class="min-w-0">
+                <h3 data-i18n="guideDev7Title" class="text-sm font-bold">7. เช็กลิสต์แก้ปัญหาที่เคยเจอ</h3>
+                <p data-i18n="guideDev7Sub" class="text-[11px] text-[var(--text-muted)]">อย่าลืมกด Ctrl + Shift + R ล้างแคชทุกครั้งหลังแก้ไฟล์</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-2 border-t border-[var(--border)]">
+            <div class="overflow-x-auto border border-[var(--border)] rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-subtle text-[var(--text-secondary)]">
+                  <tr>
+                    <th data-i18n="guideErrThIssue" class="px-4 py-2.5 border-b border-[var(--border)] w-2/5">อาการที่เจอ</th>
+                    <th data-i18n="guideErrThFix" class="px-4 py-2.5 border-b border-[var(--border)]">จุดตรวจสอบ / วิธีแก้</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)] text-[var(--text-secondary)]">
+                  <tr>
+                    <td data-i18n="guideErr1Issue" class="px-4 py-3 font-semibold text-[var(--text-primary)]">ขึ้นแจ้งเตือนยังไม่เชื่อม Apps Script</td>
+                    <td data-i18n="guideErr1Fix" class="px-4 py-3">ตรวจค่า APP_CONFIG.GAS_WEB_APP_URL ใน js/core/config.js ว่าตรงและไม่ว่างเปล่า รวมถึงสิทธิ์การ Deploy เป็น Anyone</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideErr2Issue" class="px-4 py-3 font-semibold text-[var(--text-primary)]">กดบันทึกแล้วไม่เข้าชีต / ได้ข้อมูลเดิมกลับมา</td>
+                    <td data-i18n="guideErr2Fix" class="px-4 py-3">ตรวจว่ากด Deploy &gt; Manage deployments &gt; Edit &gt; New version แล้วหรือยัง และเทียบ Web App URL ให้ตรงกับ Deployment ตัวที่แก้ (ระวัง GY Trip script กับ GY Trip Script base)</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideErr3Issue" class="px-4 py-3 font-semibold text-[var(--text-primary)]">ขึ้น INVALID_PIN ทั้งที่คิดว่ารหัสถูก</td>
+                    <td data-i18n="guideErr3Fix" class="px-4 py-3">เปิดแท็บ Config ใน Google Sheet ตรวจแถว pin ว่าตรงกันและไม่มีช่องว่างติดหัว/ท้าย</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideErr4Issue" class="px-4 py-3 font-semibold text-[var(--text-primary)]">รูปที่อัปโหลดไม่แสดงบนการ์ด</td>
+                    <td data-i18n="guideErr4Fix" class="px-4 py-3">ตรวจสิทธิ์แชร์ไฟล์รูปใน Google Drive ว่าเป็น Anyone with link (View) และดูลิงก์ในชีตว่าไม่ขาดหรือติดสิทธิ์ส่วนตัว</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="guideErr5Issue" class="px-4 py-3 font-semibold text-[var(--text-primary)]">แก้โค้ดหรือคำแปลแล้วหน้าเว็บไม่เปลี่ยน</td>
+                    <td data-i18n="guideErr5Fix" class="px-4 py-3">กด Ctrl + Shift + R เพื่อล้างแคชเบราว์เซอร์ และเช็กคีย์ซ้ำใน js/core/i18n.js (เช่น บล็อกคำแปลภาษาอังกฤษที่เผลอไปอยู่ในหมวด th)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initSharedLayout } from "./js/core/layout.js";
+    import { t } from "./js/core/i18n.js";
+
+    initSharedLayout({
+      activePage: "guide",
+      subtitleKey: "guideSub",
+      showLoveBadge: false,
+      maxWidthClass: "max-w-5xl",
+      rightActionHtml: `
+        <a href="index.html" data-i18n="btnBackMap"
+          class="btn-lift h-9 sm:h-10 px-3.5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-95 flex items-center">
+          ← กลับหน้าแผนที่
+        </a>
+      `
+    });
+
+    // Safe i18n helper (ใช้ค่า fallback กรณีที่ยังไม่ได้เพิ่มคีย์ใหม่ใน js/core/i18n.js)
+    const tr = (key, fallback) => {
+      const val = t(key);
+      return val && val !== key ? val : fallback;
+    };
+
+    // Expand / Collapse all Dev accordions
+    const devCards = () => Array.from(document.querySelectorAll("details.dev-card"));
+    const toggleAllBtn = document.getElementById("btnToggleAllDev");
+    const toggleAllLabel = toggleAllBtn?.querySelector("span");
+
+    const syncToggleAllLabel = () => {
+      if (!toggleAllLabel) return;
+      const allOpen = devCards().every((card) => card.open);
+      const key = allOpen ? "guideCollapseAll" : "guideExpandAll";
+      toggleAllLabel.setAttribute("data-i18n", key);
+      toggleAllLabel.textContent = tr(key, allOpen ? "พับเก็บทั้งหมด" : "ขยายทั้งหมด");
+    };
+
+    if (toggleAllBtn) {
+      toggleAllBtn.addEventListener("click", () => {
+        const cards = devCards();
+        const shouldOpen = !cards.every((card) => card.open);
+        cards.forEach((card) => { card.open = shouldOpen; });
+        syncToggleAllLabel();
+      });
+    }
+    devCards().forEach((card) => card.addEventListener("toggle", syncToggleAllLabel));
+    syncToggleAllLabel();
+
+    // Copy buttons inside Dev code blocks
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const target = document.getElementById(btn.dataset.copyTarget);
+        if (!target) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent);
+          btn.setAttribute("data-i18n", "guideCopiedBtn");
+          btn.textContent = tr("guideCopiedBtn", "Copied ✓");
+        } catch {
+          btn.textContent = tr("guideCopyFailBtn", "Copy failed");
+        }
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(() => {
+          btn.setAttribute("data-i18n", "guideCopyBtn");
+          btn.textContent = tr("guideCopyBtn", "Copy");
+        }, 1800);
+      });
+    });
+  </script>
+</body>
+</html>

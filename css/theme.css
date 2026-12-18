@@ -1,0 +1,461 @@
+/* ============================================================================
+   GY | Miles & Memories — Theme Tokens, Micro-interactions & Map Styles
+   - Light Mode: Bright Sky Blue (#0EA5E9) + Romantic Rose accents
+   - Dark Mode: Romantic Pink / Rose Shades (#F472B6) — zero blue in dark mode
+   - Minimalist transitions, page load choreography, and subtle hover states
+   ============================================================================ */
+
+:root {
+  --bg-page: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+
+  /* Light Accent: Bright Sky Blue */
+  --accent: #0ea5e9;
+  --accent-soft: rgba(14, 165, 233, 0.12);
+  --rose-accent: #f43f5e;
+
+  /* Light Map Heatmap (Sky Blue Scale) */
+  --map-bg: #f1f6fb;
+  --map-empty: #e2e8f0;
+  --map-stroke: #ffffff;
+  --map-hover-fill: #bae6fd;
+  --map-hover-stroke: #0284c7;
+  --map-lv1: #7dd3fc; /* 1 ครั้ง */
+  --map-lv2: #38bdf8; /* 2-3 ครั้ง */
+  --map-lv3: #0284c7; /* 4-9 ครั้ง */
+  --map-lv4: #0369a1; /* 10+ ครั้ง */
+}
+
+html[data-theme="dark"] {
+  --bg-page: #0c090d;
+  --bg-surface: #151017;
+  --bg-subtle: #1f1722;
+  --border: #2c2030;
+  --text-primary: #fdf2f8;
+  --text-secondary: #e2c6d4;
+  --text-muted: #9e7f90;
+
+  /* Dark Accent: Romantic Pink / Rose Shades */
+  --accent: #f472b6;
+  --accent-soft: rgba(244, 114, 182, 0.16);
+  --rose-accent: #fb7185;
+
+  /* Dark Map Heatmap (Pink / Rose Scale) */
+  --map-bg: #110c13;
+  --map-empty: #241b27;
+  --map-stroke: #0c090d;
+  --map-hover-fill: #9d174d;
+  --map-hover-stroke: #fbcfe8;
+  --map-lv1: #831843;
+  --map-lv2: #be185d;
+  --map-lv3: #ec4899;
+  --map-lv4: #f9a8d4;
+}
+
+
+/* Smooth theme color transitions across containers */
+body, header, aside, section, article, button, input, select, textarea {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease, box-shadow 0.25s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html { scroll-behavior: smooth; }
+
+html[data-theme="dark"] select option,
+html[data-theme="dark"] select optgroup {
+  background-color: #1a121d;
+  color: #fdf2f8;
+}
+
+/* Page Load Entrance Choreography */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade {
+  animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-1 { animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both; }
+.stagger-2 { animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both; }
+.stagger-3 { animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
+
+/* Minimal Button & Icon Micro-Interactions */
+.btn-lift {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.btn-lift:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 16px -4px var(--accent-soft);
+}
+
+.btn-lift:active {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Rotating '+' Icon on Add Trip CTA */
+.btn-add-cta .plus-icon {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.btn-add-cta:hover .plus-icon {
+  transform: rotate(90deg);
+}
+
+.btn-add-cta:active svg {
+  transform: rotate(90deg);
+}
+
+/* Subtle Card Hover Lift */
+.memory-card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.24s ease;
+}
+
+.memory-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.12);
+}
+
+/* Map Controls / ปุ่มซูมแผนที่ */
+.map-ctrl {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 1rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.map-ctrl:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: scale(1.06);
+}
+
+.map-ctrl:active {
+  transform: scale(0.95);
+}
+
+/* Map Vector Regions & Theme-Aware Hover / สีแผนที่และตอนชี้เมาส์ตามธีม */
+.region-path {
+  stroke: var(--map-stroke);
+  stroke-width: 0.75px;
+  transition: fill 0.22s ease, stroke 0.22s ease, stroke-width 0.22s ease;
+  cursor: pointer;
+}
+
+.region-path:hover {
+  fill: var(--map-hover-fill) !important;
+  stroke: var(--map-hover-stroke);
+  stroke-width: 1.5px;
+}
+
+.region-path.selected {
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+/* Floating Map Tooltip / กล่องข้อความลอยบนแผนที่ */
+.map-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+  background: var(--bg-surface);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 8px 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.16);
+  font-size: 0.8rem;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  max-width: 240px;
+}
+
+.map-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Category Tag Pills in Modal / ปุ่มเลือกหมวดหมู่ */
+.tag-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tag-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.tag-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+/* ============================================================================
+   Custom Scrollbar (Theme-Aware — Global & Timeline)
+   ============================================================================ */
+
+/* 1. Chrome / Edge / Safari (ได้แท่งมนแบบ Pill + Hover เปลี่ยนสีตามธีม) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--text-muted) 32%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 2. ปรับเฉพาะกล่อง Timeline ประวัติทริป (#timelineList) ให้ดูคลีนและลอยสวยในกรอบ */
+#timelineList {
+  scrollbar-gutter: stable; /* กันการ์ดขยับซ้าย-ขวาเวลาจำนวนรายการเปลี่ยน */
+}
+
+#timelineList::-webkit-scrollbar {
+  width: 7px;
+}
+
+#timelineList::-webkit-scrollbar-track {
+  /* background: transparent; */
+  background: var(--accent-soft); border-radius: 999px;
+  margin-block: 10px; /* เว้นหัว-ท้าย ไม่ให้แท่งชนเส้นขอบกล่อง */
+}
+
+#timelineList::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
+
+/* พอเอาเมาส์ชี้เข้ากล่อง Timeline แท่งจะชัดขึ้นนิดหน่อย */
+#timelineList:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* พอเอาเมาส์ชี้หรือลากตัวแท่งโดยตรง จะเข้มเป็นสีธีมหลัก */
+#timelineList::-webkit-scrollbar-thumb:hover {
+  background-color: var(--accent);
+}
+
+/* 3. รองรับ Firefox (แยกใน @supports เพื่อไม่ให้ไปทับความมนของ Chrome / Edge) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--text-muted) 40%, transparent) transparent;
+  }
+
+  #timelineList {
+    scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent;
+  }
+}
+
+/* ============================================================================
+   Custom Form Validation & Required Indicators
+   ============================================================================ */
+.req-star {
+  color: #f43f5e; /* Rose-500 เด่นชัดทั้ง Light & Dark */
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-left: 2px;
+  vertical-align: middle;
+}
+
+html[data-theme="dark"] .req-star {
+  color: #fb7185; /* สว่างขึ้นอีกนิดใน Dark Mode */
+}
+
+/* สถานะช่องที่กรอกไม่ครบ */
+.field-invalid {
+  border-color: #f43f5e !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18) !important;
+  animation: fieldShake 0.32s ease-in-out;
+}
+
+/* กรอบแจ้งเตือนสำหรับกลุ่มปุ่มหมวดหมู่ */
+.tag-group-invalid {
+  padding: 6px;
+  border-radius: 0.75rem;
+  border: 1px solid #f43f5e;
+  background-color: rgba(244, 63, 94, 0.06);
+  animation: fieldShake 0.32s ease-in-out;
+}
+
+/* ข้อความแจ้งเตือนใต้ช่องกรอก */
+.field-error {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #f43f5e;
+}
+
+html[data-theme="dark"] .field-error {
+  color: #fda4af;
+}
+
+.field-error.show {
+  display: flex;
+}
+
+@keyframes fieldShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* ============================================================================
+   Wave Loading & Micro-interaction Animations (Theme-Aware)
+   ============================================================================ */
+
+/* 1. แถบคลื่นแสงวิ่งด้านบนสุดของจอ (แสดงทุกครั้งที่คุยกับ Google Sheet) */
+.top-wave-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  overflow: hidden;
+  background: var(--accent-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.top-wave-bar.active {
+  opacity: 1;
+}
+
+.top-wave-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  border-radius: 999px;
+  animation: topWaveSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes topWaveSlide {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(320%); }
+}
+
+/* 2. คลื่น 5 แท่งตอนโหลดข้อมูลหน้าเว็บ (#stateLoading) */
+.wave-loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+}
+
+.wave-loader span {
+  width: 5px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: waveBar 1.1s ease-in-out infinite;
+}
+
+.wave-loader span:nth-child(2) { animation-delay: 0.12s; }
+.wave-loader span:nth-child(3) { animation-delay: 0.24s; }
+.wave-loader span:nth-child(4) { animation-delay: 0.36s; }
+.wave-loader span:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes waveBar {
+  0%, 100% { height: 10px; opacity: 0.45; }
+  50%      { height: 32px; opacity: 1; }
+}
+
+/* 3. คลื่นจุดเด้งขนาดเล็กในปุ่ม (กำลังบันทึก / กำลังลบ) */
+.wave-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.wave-dots i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: waveDot 0.9s ease-in-out infinite;
+}
+
+.wave-dots i:nth-child(2) { animation-delay: 0.15s; }
+.wave-dots i:nth-child(3) { animation-delay: 0.30s; }
+
+@keyframes waveDot {
+  0%, 100% { transform: translateY(0); opacity: 0.45; }
+  50%      { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ============================================================================
+   Mobile App-Style Bottom Bar Spacing & Safe Area
+   ============================================================================ */
+@media (max-width: 767px) {
+  body {
+    /* เผื่อระยะด้านล่างบนมือถือ เพื่อไม่ให้ Bottom Bar บังการ์ดใบสุดท้าย */
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.mobile-bottom-bar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

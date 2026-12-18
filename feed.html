@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Photo Feed — GY | Miles &amp; Memories</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="favicon.png" />
+  <meta id="metaThemeColor" name="theme-color" content="#0ea5e9" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Thai"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            num: ['"Plus Jakarta Sans"', '"IBM Plex Sans Thai"', 'sans-serif'],
+          },
+          colors: {
+            surface: 'var(--bg-surface)',
+            page: 'var(--bg-page)',
+            subtle: 'var(--bg-subtle)',
+            accent: 'var(--accent)',
+            accentSoft: 'var(--accent-soft)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/feed.css" />
+  <script type="module" src="js/features/feed/feed-app.js"></script>
+</head>
+<body class="bg-page text-[var(--text-primary)] font-sans antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
+
+  <!-- Shared Header, Hamburger Drawer, PIN Modal & Toast -->
+  <div id="sharedLayoutSlot"></div>
+
+  <!-- State 1: Loading -->
+  <section id="stateLoading" class="max-w-xl mx-auto px-4 py-24 text-center space-y-3">
+    <div class="wave-loader" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <h2 data-i18n="loadingTitle" class="text-base font-bold">กำลังโหลดข้อมูลจาก Google Sheet...</h2>
+    <p data-i18n="loadingSub" class="text-xs text-[var(--text-muted)]">กรุณารอสักครู่ ระบบกำลังดึงความทรงจำของ Gave &amp; Yo</p>
+  </section>
+
+  <!-- State 2: Config / Deployment Error -->
+  <section id="stateConfigError" class="hidden max-w-lg mx-auto px-4 py-16 animate-fade">
+    <div class="bg-surface border border-[var(--border)] rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-xs">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-accentSoft text-accent flex items-center justify-center text-xl">📸</div>
+      <h2 class="text-lg font-bold">ยังไม่ได้อัปเดต Apps Script สำหรับหน้าฟีด</h2>
+      <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+        กรุณานำไฟล์ในโฟลเดอร์ <code class="font-mono text-accent">gas/</code> (Code.gs, TripsService.gs, PostsService.gs) ไปวางใน Google Apps Script แล้วกด <strong>Deploy &gt; New version</strong>
+      </p>
+      <div class="text-[11px] font-mono px-3 py-1.5 rounded-lg bg-subtle text-[var(--text-muted)] inline-block">
+        Status: <span id="errorDetailCode">POSTS_ENDPOINT_NOT_DEPLOYED</span>
+      </div>
+      <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+        <a href="guide.html" data-i18n="btnOpenGuide"
+          class="btn-lift w-full sm:w-auto px-4 py-2.5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90">
+          เปิดดูคู่มือวิธีตั้งค่า &amp; แก้ไข Config →
+        </a>
+        <button id="btnRetryConnect" type="button" data-i18n="btnRetry"
+          class="btn-lift w-full sm:w-auto px-4 py-2.5 rounded-full border border-[var(--border)] text-xs font-semibold hover:border-[var(--accent)]">
+          ลองเชื่อมต่อใหม่
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- State 3: Photo Feed Main Content -->
+  <main id="mainContent" class="hidden max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+    <!-- Top Search & Counter -->
+    <section class="stagger-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <h2 class="text-base font-bold">
+        <span data-i18n="feedTitle">ฟีดความทรงจำ</span> (<span id="feedCount" class="font-num text-accent">0</span>)
+      </h2>
+      <input id="feedSearchInput" type="search" data-i18n-placeholder="feedSearchPlaceholder" placeholder="ค้นหาแคปชัน หรือสถานที่..."
+        class="w-full sm:w-64 h-9 px-3.5 rounded-full bg-surface border border-[var(--border)] text-xs placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
+    </section>
+
+    <!-- Feed Cards Stream -->
+    <section id="feedList" class="stagger-2 space-y-5"></section>
+  </main>
+
+  <!-- MODAL: CREATE / EDIT POST -->
+  <div id="postModal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle"
+    class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-surface border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
+        <h3 id="postModalTitle" class="text-base font-bold">สร้างโพสต์ความทรงจำใหม่</h3>
+        <button id="btnClosePostModal" type="button" aria-label="Close" class="w-8 h-8 rounded-full hover:bg-subtle text-[var(--text-secondary)]">✕</button>
+      </div>
+
+      <form id="postForm" novalidate>
+        <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+          <input type="hidden" id="postEditId" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="postDate">
+                <span data-i18n="labelPostDate">วันที่</span><span class="req-star">*</span>
+              </label>
+              <input id="postDate" type="date"
+                class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] text-sm [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+              <p id="errPostDate" class="field-error"></p>
+            </div>
+
+            <div>
+              <label data-i18n="labelPostLocation" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="postLocation">สถานที่ (ไม่บังคับ)</label>
+              <input id="postLocation" type="text" data-i18n-placeholder="placeholderPostLocation" placeholder="เช่น เกาะล้าน, ชลบุรี..."
+                class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="postCaption">
+              <span data-i18n="labelPostCaption">แคปชัน / เรื่องราว</span>
+            </label>
+            <textarea id="postCaption" rows="3" data-i18n-placeholder="placeholderPostCaption" placeholder="เล่าเรื่องราวความทรงจำของวันนี้..."
+              class="w-full p-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"></textarea>
+            <p id="errPostCaption" class="field-error"></p>
+          </div>
+
+          <!-- Multi-Photo Uploader -->
+          <div class="space-y-2">
+            <label data-i18n="labelPostPhotos" class="block text-xs font-semibold text-[var(--text-secondary)]">รูปภาพ (เลือกได้หลายรูป)</label>
+            <input id="postPhotoFileInput" type="file" accept="image/*" multiple
+              class="block w-full text-xs text-[var(--text-muted)] file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-accentSoft file:text-accent hover:file:opacity-90 cursor-pointer" />
+
+            <div class="flex gap-2">
+              <input id="postPhotoUrlInput" type="url" data-i18n-placeholder="placeholderPostPhotoUrl" placeholder="วางลิงก์รูป URL แล้วกดเพิ่ม (ไม่บังคับ)"
+                class="flex-1 h-9 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-xs focus:outline-none focus:border-[var(--accent)]" />
+              <button id="btnAddPhotoUrl" type="button" data-i18n="btnAddPhotoUrl"
+                class="h-9 px-3 rounded-xl border border-[var(--border)] text-xs font-semibold hover:border-[var(--accent)] hover:text-accent shrink-0">+ เพิ่มลิงก์</button>
+            </div>
+
+            <div id="postPhotoPreviewGrid" class="upload-thumb-grid hidden pt-1"></div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-[var(--border)] bg-subtle/40 flex justify-end gap-2">
+          <button id="btnCancelPostModal" type="button" data-i18n="btnCancel" class="h-9 px-4 rounded-full border border-[var(--border)] text-xs font-semibold hover:bg-subtle">ยกเลิก</button>
+          <button id="btnSubmitPost" type="submit" data-i18n="btnSave" class="btn-lift h-9 px-5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN PHOTO LIGHTBOX -->
+  <div id="photoLightbox" class="fixed inset-0 z-[80] bg-black/90 backdrop-blur-sm hidden items-center justify-center p-4">
+    <button id="btnCloseLightbox" type="button" aria-label="Close"
+      class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg flex items-center justify-center">✕</button>
+    <button id="btnLightboxPrev" type="button" aria-label="Previous"
+      class="absolute left-3 sm:left-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg flex items-center justify-center">‹</button>
+    <img id="lightboxImg" src="" alt="Full photo" referrerpolicy="no-referrer" class="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl" />
+    <button id="btnLightboxNext" type="button" aria-label="Next"
+      class="absolute right-3 sm:right-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg flex items-center justify-center">›</button>
+    <div class="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2">
+      <div id="lightboxCounter" class="px-3 py-1.5 rounded-full bg-black/60 text-white text-xs font-num">1 / 1</div>
+      <a id="btnFeedLightboxRaw" href="#" target="_blank" rel="noopener noreferrer"
+        class="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+        <span>↗</span>
+        <span data-i18n="btnOpenOriginal">เปิดรูปขนาดจริง (Drive)</span>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

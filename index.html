@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>GY | Miles &amp; Memories — Gave &amp; Yo Travel Atlas</title>
+  <meta name="description" content="GY | Miles & Memories — Gave & Yo บันทึกการเดินทางและความทรงจำ" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="favicon.png" />
+  <meta id="metaThemeColor" name="theme-color" content="#0ea5e9" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Thai"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            num: ['"Plus Jakarta Sans"', '"IBM Plex Sans Thai"', 'sans-serif'],
+          },
+          colors: {
+            surface: 'var(--bg-surface)',
+            page: 'var(--bg-page)',
+            subtle: 'var(--bg-subtle)',
+            accent: 'var(--accent)',
+            accentSoft: 'var(--accent-soft)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="css/theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js" defer></script>
+  <script type="module" src="js/features/atlas/atlas-app.js"></script>
+</head>
+<body class="bg-page text-[var(--text-primary)] font-sans antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
+
+  <!-- Shared Header, Hamburger Drawer, PIN Modal & Toast (Rendered by js/core/layout.js) -->
+  <div id="sharedLayoutSlot"></div>
+
+  <!-- State 1: Loading -->
+  <section id="stateLoading" class="max-w-xl mx-auto px-4 py-24 text-center space-y-3">
+    <div class="wave-loader" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <h2 data-i18n="loadingTitle" class="text-base font-bold">กำลังโหลดข้อมูลจาก Google Sheet...</h2>
+    <p data-i18n="loadingSub" class="text-xs text-[var(--text-muted)]">กรุณารอสักครู่ ระบบกำลังดึงความทรงจำของ Gave &amp; Yo</p>
+  </section>
+
+  <!-- State 2: Config Error -->
+  <section id="stateConfigError" class="hidden max-w-lg mx-auto px-4 py-16 animate-fade">
+    <div class="bg-surface border border-[var(--border)] rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-xs">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-accentSoft text-accent flex items-center justify-center text-xl">⚙️</div>
+      <h2 data-i18n="errorConfigTitle" class="text-lg font-bold">ยังไม่ได้ตั้งค่า Google Apps Script URL</h2>
+      <p data-i18n="errorConfigDesc" class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+        กรุณาเปิดไฟล์ js/core/config.js และใส่ URL ของ Google Apps Script Web App ในช่อง GAS_WEB_APP_URL ก่อนใช้งาน
+      </p>
+      <div class="text-[11px] font-mono px-3 py-1.5 rounded-lg bg-subtle text-[var(--text-muted)] inline-block">
+        Status: <span id="errorDetailCode">MISSING_CONFIG_URL</span>
+      </div>
+      <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+        <a href="guide.html" data-i18n="btnOpenGuide"
+          class="btn-lift w-full sm:w-auto px-4 py-2.5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90">
+          เปิดดูคู่มือวิธีตั้งค่า &amp; แก้ไข Config →
+        </a>
+        <button id="btnRetryConnect" type="button" data-i18n="btnRetry"
+          class="btn-lift w-full sm:w-auto px-4 py-2.5 rounded-full border border-[var(--border)] text-xs font-semibold hover:border-[var(--accent)]">
+          ลองเชื่อมต่อใหม่
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- State 3: Main Travel Atlas Content -->
+  <main id="mainContent" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <section class="stagger-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="inline-flex p-1 rounded-full bg-surface border border-[var(--border)] self-start" role="tablist">
+        <button id="tabThailand" type="button" role="tab" aria-selected="true" data-i18n="tabThailand"
+          class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-accent text-white">
+          🇹🇭 ประเทศไทย (77 จังหวัด)
+        </button>
+        <button id="tabWorld" type="button" role="tab" aria-selected="false" data-i18n="tabWorld"
+          class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+          🌍 แผนที่โลก (ระดับประเทศ)
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-sm">
+        <div>
+          <span data-i18n="kpiProvincesLabel" class="text-[var(--text-muted)] text-xs block">จังหวัดที่ไป</span>
+          <span id="kpiProvinces" class="font-num font-bold text-base">0 / 77</span>
+        </div>
+        <div class="w-px h-7 bg-[var(--border)]"></div>
+        <div>
+          <span data-i18n="kpiThaiLabel" class="text-[var(--text-muted)] text-xs block">ทริปในไทย</span>
+          <span id="kpiThaiTrips" class="font-num font-bold text-base">0 ครั้ง</span>
+        </div>
+        <div class="w-px h-7 bg-[var(--border)] hidden md:block"></div>
+        <div class="hidden md:block">
+          <span data-i18n="kpiAbroadLabel" class="text-[var(--text-muted)] text-xs block">ต่างประเทศ</span>
+          <span id="kpiAbroadTrips" class="font-num font-bold text-base">0 ครั้ง</span>
+        </div>
+        <div class="w-px h-7 bg-[var(--border)]"></div>
+        <div>
+          <span data-i18n="kpiLatestLabel" class="text-[var(--text-muted)] text-xs block">ล่าสุด</span>
+          <span id="kpiLatestPlace" class="font-semibold text-sm text-accent">-</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: THAILAND MAP + TIMELINE -->
+    <section id="viewThailand" class="stagger-2 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-2">
+          <div>
+            <h2 data-i18n="mapThaiTitle" class="text-sm font-bold">แผนที่ประเทศไทย</h2>
+            <p id="selectedProvSummary" class="text-xs text-[var(--text-muted)] mt-0.5">แตะจังหวัดบนแผนที่เพื่อกรองประวัติ</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnResetFilter" type="button" data-i18n="btnResetFilter" class="hidden text-xs font-medium text-accent hover:underline">ล้างตัวกรอง</button>
+            <button id="btnQuickAddProv" type="button" data-i18n="btnQuickAdd"
+              class="btn-lift text-xs font-semibold px-3 py-1.5 rounded-full bg-accentSoft text-accent hover:opacity-90">+ เพิ่มทริปจุดนี้</button>
+          </div>
+        </div>
+
+        <div id="thaiMapWrap" class="relative w-full h-[440px] sm:h-[560px] bg-[var(--map-bg)] select-none touch-none overflow-hidden">
+          <div class="absolute right-3 top-3 z-10 flex flex-col gap-1.5">
+            <button id="thaiZoomIn" type="button" aria-label="Zoom In" class="map-ctrl">+</button>
+            <button id="thaiZoomOut" type="button" aria-label="Zoom Out" class="map-ctrl">−</button>
+            <button id="thaiZoomReset" type="button" aria-label="Reset Zoom" class="map-ctrl text-xs">⟲</button>
+          </div>
+          <svg id="thaiMapSvg" class="w-full h-full block cursor-grab active:cursor-grabbing"></svg>
+          <div id="thaiTooltip" class="map-tooltip"></div>
+
+          <div class="absolute left-3 bottom-3 bg-[var(--bg-surface)]/90 backdrop-blur-xs border border-[var(--border)] rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-[11px] text-[var(--text-secondary)]">
+            <span data-i18n="legendTimes" class="font-medium">ครั้ง:</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-empty)"></i>0</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-lv1)"></i>1</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-lv2)"></i>2</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-lv3)"></i>4+</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-lv4)"></i>10+</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ก้อนขวา: ครอบด้วย div เปล่าที่มี lg:relative เพื่อยึดความสูงเท่าแผนที่ -->
+      <div class="stagger-3 lg:col-span-5 lg:relative">
+        <div class="lg:absolute lg:inset-0 bg-surface border border-[var(--border)] rounded-2xl overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+            <h2 class="text-sm font-bold">
+              <span data-i18n="memoriesTitle">ความทรงจำ</span> (<span id="timelineCount" class="font-num text-accent">0</span>)
+            </h2>
+            <select id="sortOrder" aria-label="Sort Order"
+              class="text-xs bg-transparent border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]">
+              <option value="desc" data-i18n="sortNewest">ล่าสุดก่อน</option>
+              <option value="asc" data-i18n="sortOldest">เก่าสุดก่อน</option>
+            </select>
+          </div>
+
+          <div class="p-3.5 border-b border-[var(--border)] bg-subtle/50 space-y-2 shrink-0">
+            <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="ค้นหาสถานที่, เขต/เมือง, โน้ต, remark..."
+              class="w-full h-9 px-3 rounded-xl bg-surface border border-[var(--border)] text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]" />
+            <div class="grid grid-cols-2 gap-2">
+              <select id="filterProvince" aria-label="Filter Location"
+                class="h-9 px-2.5 rounded-xl bg-surface border border-[var(--border)] text-xs text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"></select>
+              <select id="filterTag" aria-label="Filter Category"
+                class="h-9 px-2.5 rounded-xl bg-surface border border-[var(--border)] text-xs text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"></select>
+            </div>
+          </div>
+
+          <div id="timelineList" class="p-4 space-y-3 max-h-[540px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: WORLD MAP -->
+    <section id="viewWorld" class="hidden animate-fade">
+      <div class="bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 data-i18n="mapWorldTitle" class="text-sm font-bold">แผนที่โลก (สเกลระดับประเทศ)</h2>
+            <p class="text-xs text-[var(--text-muted)] mt-0.5">
+              <span data-i18n="mapWorldSubtitlePrefix">ประเทศไทย</span>
+              <strong id="worldThaiCount" class="font-num text-accent">0</strong>
+              <span data-i18n="mapWorldSubtitleSuffix">ครั้ง และประเทศอื่นๆ ที่เคยไปด้วยกัน</span>
+            </p>
+          </div>
+          <button id="btnAddAbroad" type="button" data-i18n="btnAddAbroad"
+            class="btn-lift h-9 px-4 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90">+ เพิ่มทริปต่างประเทศ</button>
+        </div>
+
+        <div id="worldMapWrap" class="relative w-full h-[440px] sm:h-[580px] bg-[var(--map-bg)] select-none touch-none overflow-hidden">
+          <div class="absolute right-3 top-3 z-10 flex flex-col gap-1.5">
+            <button id="worldZoomIn" type="button" aria-label="Zoom In" class="map-ctrl">+</button>
+            <button id="worldZoomOut" type="button" aria-label="Zoom Out" class="map-ctrl">−</button>
+            <button id="worldZoomReset" type="button" aria-label="Reset Zoom" class="map-ctrl text-xs">⟲</button>
+          </div>
+          <svg id="worldMapSvg" class="w-full h-full block cursor-grab active:cursor-grabbing"></svg>
+          <div id="worldTooltip" class="map-tooltip"></div>
+
+          <div class="absolute left-3 bottom-3 bg-[var(--bg-surface)]/90 backdrop-blur-xs border border-[var(--border)] rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-[11px] text-[var(--text-secondary)]">
+            <span data-i18n="legendTimes" class="font-medium">ครั้ง:</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-empty)"></i>0</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-lv1)"></i>1-2</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-lv3)"></i>3+</span>
+            <span class="flex items-center gap-1"><i class="swatch" style="background:var(--map-lv4)"></i>10+</span>
+          </div>
+        </div>
+
+        <div id="countrySummaryChips" class="px-5 py-4 border-t border-[var(--border)] flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: ADD / EDIT TRIP -->
+  <div id="tripModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"
+    class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-surface border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold">บันทึกทริปใหม่</h3>
+        <button id="btnCloseModal" type="button" aria-label="Close" class="w-8 h-8 rounded-full hover:bg-subtle text-[var(--text-secondary)]">✕</button>
+      </div>
+
+      <form id="tripForm" novalidate>
+        <div class="p-5 space-y-3.5 max-h-[76vh] overflow-y-auto">
+          <input type="hidden" id="editId" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="inputCountry">
+                <span data-i18n="labelCountry">ประเทศ</span><span class="req-star">*</span>
+              </label>
+              <select id="inputCountry"
+                class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] text-sm [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"></select>
+              <p id="errCountry" class="field-error"></p>
+            </div>
+
+            <div id="thaiProvinceGroup">
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="inputProvince">
+                <span data-i18n="labelProvince">จังหวัด</span><span class="req-star">*</span>
+              </label>
+              <select id="inputProvince"
+                class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] text-sm [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"></select>
+              <p id="errProvince" class="field-error"></p>
+            </div>
+
+            <div id="abroadRegionGroup" class="hidden">
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="inputAbroadRegion">
+                <span data-i18n="labelRegion">เขต / เมือง / ภูมิภาค</span><span class="req-star">*</span>
+              </label>
+              <input id="inputAbroadRegion" type="text" data-i18n-placeholder="placeholderRegion" placeholder="เช่น Tokyo, Shibuya, Seoul..."
+                class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+              <p id="errAbroadRegion" class="field-error"></p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="inputPlace">
+                <span data-i18n="labelPlace">สถานที่ / ชื่อทริป</span><span class="req-star">*</span>
+              </label>
+              <input id="inputPlace" type="text" data-i18n-placeholder="placeholderPlace" placeholder="เช่น เกาะล้าน, คาเฟ่..."
+                class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+              <p id="errPlace" class="field-error"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="inputDate">
+                <span data-i18n="labelDate">วันที่ไป</span><span class="req-star">*</span>
+              </label>
+              <input id="inputDate" type="date"
+                class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] text-sm [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+              <p id="errDate" class="field-error"></p>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+              <span data-i18n="labelCategory">หมวดหมู่</span><span class="req-star">*</span>
+            </span>
+            <div id="tagSelector" data-error-group="true" class="flex flex-wrap gap-1.5 transition-all"></div>
+            <input type="hidden" id="inputTag" />
+            <p id="errTag" class="field-error"></p>
+          </div>
+
+          <div>
+            <label data-i18n="labelNote" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="inputNote">Note (โน้ตความประทับใจ)</label>
+            <textarea id="inputNote" rows="2" data-i18n-placeholder="placeholderNote" placeholder="บันทึกความทรงจำสั้นๆ..."
+              class="w-full p-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"></textarea>
+          </div>
+          
+          <div class="space-y-2">
+            <label data-i18n="labelImage" class="block text-xs font-semibold text-[var(--text-secondary)]" for="inputImage">
+              รูปภาพ (ลิงก์ URL หรือเลือกไฟล์)
+            </label>
+
+            <!-- ปุ่มเลือกไฟล์สไตล์เดียวกับหน้า Post -->
+            <input id="inputImageFile" type="file" accept="image/*"
+              class="block w-full text-xs text-[var(--text-muted)] file:mr-3 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-accentSoft file:text-accent hover:file:opacity-90 cursor-pointer" />
+
+            <!-- (จะล็อกอัตโนมัติเมื่อเลือกไฟล์รูปจากเครื่อง) -->
+            <input id="inputImage" type="url"
+              data-i18n-placeholder="placeholderImageUrl" placeholder="หรือวางลิงก์รูปภาพ https://..."
+              class="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-xs focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] disabled:opacity-60 disabled:cursor-not-allowed disabled:!bg-subtle" />
+
+            <!-- กล่อง Preview รูปพร้อมปุ่ม ✕ ลบรูป -->
+            <div id="imagePreviewWrap" class="hidden relative w-full rounded-xl overflow-hidden border border-[var(--border)] bg-subtle">
+              <img id="imagePreview" src="" alt="Preview" referrerpolicy="no-referrer" class="w-full max-h-44 object-cover block" />
+              <button id="btnRemoveTripImage" type="button" aria-label="Remove photo"
+                class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/70 hover:bg-rose-500 text-white text-xs flex items-center justify-center transition-colors">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label data-i18n="labelRemark" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="inputRemark">Remark (หมายเหตุเพิ่มเติม)</label>
+            <input id="inputRemark" type="text" data-i18n-placeholder="placeholderRemark" placeholder="เช่น ทริปพิเศษ, ไปกับครอบครัว..."
+              class="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] placeholder:text-slate-400 dark:placeholder:text-[#b896a8] text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+          </div>
+
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-[var(--border)] bg-subtle/40 flex justify-end gap-2">
+          <button id="btnCancelModal" type="button" data-i18n="btnCancel" class="h-9 px-4 rounded-full border border-[var(--border)] text-xs font-semibold hover:bg-subtle">ยกเลิก</button>
+          <button id="btnSubmitTrip" type="submit" data-i18n="btnSave" class="btn-lift h-9 px-5 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
