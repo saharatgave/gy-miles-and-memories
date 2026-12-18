@@ -12,6 +12,12 @@ import { setFieldError } from "./validation.js";
 let activePinCallback = null;
 let activePinAction = "create";
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
 /**
  * แปลงลิงก์ Google Drive Thumbnail เป็นลิงก์เปิดไฟล์ต้นฉบับใน Google Drive
  * (ถ้าเป็นลิงก์เว็บอื่น จะคืน URL เดิมตรงๆ)
