@@ -65,9 +65,13 @@ export async function initThailandMap({ getStats, normalizeProvince, onSelectPro
   document.getElementById("thaiZoomOut").onclick = () => svg.transition().duration(220).call(thaiZoom.scaleBy, 0.7);
   document.getElementById("thaiZoomReset").onclick = () => svg.transition().duration(280).call(thaiZoom.transform, d3.zoomIdentity);
 
+  // const urls = [
+  //   "https://raw.githubusercontent.com/apisit/thailand.json/master/thailand.json",
+  //   "https://raw.githubusercontent.com/cvibhagool/thailand-map/master/thailand-provinces.geojson"
+  // ];
+  // โหลดข้อมูลเส้นขอบเขตจังหวัดของประเทศไทยจากไฟล์ในโปรเจกต์
   const urls = [
-    "https://raw.githubusercontent.com/apisit/thailand.json/master/thailand.json",
-    "https://raw.githubusercontent.com/cvibhagool/thailand-map/master/thailand-provinces.geojson"
+    "./vendor/thailand.json"
   ];
 
   let geoData = null;
@@ -154,7 +158,8 @@ export async function initWorldMap({ getStats }) {
 
   let worldGeo = null;
   try {
-    const res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+    // const res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+    const res = await fetch("./vendor/countries-110m.json");
     const topo = await res.json();
     worldGeo = topojson.feature(topo, topo.objects.countries);
   } catch (e) {
