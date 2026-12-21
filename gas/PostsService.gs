@@ -1,20 +1,9 @@
 // ============================================================================
 // PostsService.gs — จัดการชีต "Posts" และอัปโหลดรูปลง Google Drive (ระบบฟีดรูปภาพ)
-// คอลัมน์: id | date | location | caption | images | created_at | updated_at
+// คอลัมน์: id | date | location | caption | images | created_at | updated_at | created_by | updated_by
 // - รูปที่อัปโหลดแบบ Data URL (Base64) จะถูกเซฟลงโฟลเดอร์ "GY_Feed_Photos" ใน Google Drive
 //   แล้วเก็บเฉพาะ URL สั้นๆ ลงในชีต Posts เพื่อไม่ให้เกินลิมิต 50,000 ตัวอักษรของ Google Sheet
 // ============================================================================
-
-const POST_HEADERS = ["id", "date", "location", "caption", "images", "created_at", "updated_at"];
-
-function ensurePostsSheet_(ss) {
-  let sheet = ss.getSheetByName("Posts");
-  if (!sheet) {
-    sheet = ss.insertSheet("Posts");
-    sheet.appendRow(POST_HEADERS);
-  }
-  return sheet;
-}
 
 function readAllPosts_(ss) {
   const sheet = ensurePostsSheet_(ss);
@@ -61,6 +50,7 @@ function handlePostMutation_(ss, payload) {
   if (action === "create" && post) {
     const savedUrls = savePostImagesToDrive_(post.images || []);
     const now = new Date().toISOString();
+    const actor = String(post.actor || "").trim();
     const row = [
       post.id || Date.now(),
       post.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
@@ -68,7 +58,9 @@ function handlePostMutation_(ss, payload) {
       post.caption || "",
       JSON.stringify(savedUrls),
       now,
-      now
+      now,
+      actor, // created_by
+      actor  // updated_by
     ];
     sheet.appendRow(row);
   } else if (action === "update" && post && post.id) {
@@ -88,6 +80,9 @@ function handlePostMutation_(ss, payload) {
         const oldCreatedAt = data[i][5] instanceof Date
           ? data[i][5].toISOString()
           : String(data[i][5] || "").trim();
+        const oldCreatedBy = String(data[i][7] || "").trim();
+        const actor = String(post.actor || "").trim();
+
         const updatedRow = [
           post.id,
           post.date || "",
@@ -95,7 +90,9 @@ function handlePostMutation_(ss, payload) {
           post.caption || "",
           JSON.stringify(savedUrls),
           oldCreatedAt,
-          new Date().toISOString()
+          new Date().toISOString(),
+          oldCreatedBy || actor, // คง created_by เดิมไว้
+          actor                  // อัปเดต updated_by เป็นคนแก้ไขล่าสุด
         ];
         sheet.getRange(i + 1, 1, 1, POST_HEADERS.length).setValues([updatedRow]);
         break;

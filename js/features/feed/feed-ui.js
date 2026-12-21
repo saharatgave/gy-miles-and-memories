@@ -14,19 +14,22 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return "-";
+function getDateParts(dateStr) {
+  if (!dateStr) return { day: "♥", month: "GY", year: "" };
   const parts = String(dateStr).split("-");
-  if (parts.length !== 3) return dateStr;
+  if (parts.length !== 3) return { day: "♥", month: "GY", year: String(dateStr) };
+
   const y = parseInt(parts[0], 10);
   const m = parseInt(parts[1], 10) - 1;
   const d = parseInt(parts[2], 10);
-  if (getLang() === "en") {
-    const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    return `${d} ${monthsEn[m] || parts[1]} ${y}`;
-  }
+  const monthsEn = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
   const monthsTh = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-  return `${d} ${monthsTh[m] || parts[1]} ${y}`;
+
+  return {
+    day: String(d).padStart(2, "0"),
+    month: getLang() === "en" ? (monthsEn[m] || parts[1]) : (monthsTh[m] || parts[1]),
+    year: String(y)
+  };
 }
 
 function renderPhotoGridHtml(postId, images) {
@@ -55,7 +58,7 @@ export function renderFeedList({ posts, searchQuery, onEdit, onDelete, onOpenLig
 
   const filtered = posts.filter(p => {
     if (!q) return true;
-    const hay = `${p.caption || ""} ${p.location || ""} ${p.date || ""}`.toLowerCase();
+    const hay = `${p.caption || ""} ${p.location || ""} ${p.date || ""} ${p.created_by || ""}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -73,26 +76,56 @@ export function renderFeedList({ posts, searchQuery, onEdit, onDelete, onOpenLig
   }
 
   container.innerHTML = filtered.map(post => {
-    const locHtml = post.location
-      ? `<span class="text-[var(--text-muted)]">•</span><span class="text-accent font-medium">📍 ${escapeHtml(post.location)}</span>`
-      : "";
+    const dp = getDateParts(post.date);
+
+    // หัวข้อหลัก: แสดงสถานที่ (ถ้าโพสต์ไหนไม่ได้ใส่สถานที่ จะแสดงชื่อกลางแทน)
+    const fallbackTitle = getLang() === "en" ? "Memory" : "บันทึกความทรงจำ";
+    const titleHtml = post.location
+      ? `<span class="text-accent mr-1">📍</span><span>${escapeHtml(post.location)}</span>`
+      : `<span>${fallbackTitle}</span>`;
+
+    // บรรทัดรอง: ปี ค.ศ. • โพสต์โดย ... • แก้ไขโดย ...
+    const authorName = String(post.created_by || "").trim();
+    const updatedBy = String(post.updated_by || "").trim();
+
+    const metaParts = [];
+    if (dp.year) {
+      metaParts.push(`<span class="font-num">${escapeHtml(dp.year)}</span>`);
+    }
+    if (authorName) {
+      metaParts.push(
+        `<span>${escapeHtml(t("feedPostedBy"))} <span class="font-medium text-[var(--text-secondary)]">${escapeHtml(authorName)}</span></span>`
+      );
+    }
+    if (updatedBy && authorName && updatedBy !== authorName) {
+      metaParts.push(
+        `<span>${escapeHtml(t("feedEditedBy"))} ${escapeHtml(updatedBy)}</span>`
+      );
+    }
+    const metaHtml = metaParts.join(`<span class="opacity-50">•</span>`);
+
     const captionHtml = post.caption
       ? `<p class="text-sm text-[var(--text-primary)] leading-relaxed whitespace-pre-line mt-3">${escapeHtml(post.caption)}</p>`
       : "";
 
     return `
       <article class="memory-card bg-surface border border-[var(--border)] rounded-2xl p-4 sm:p-5 animate-fade">
-        <!-- Card Header -->
+        <!-- Card Header (Memory Journal Style) -->
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-full bg-accentSoft border border-[var(--accent)]/30 text-accent font-num font-extrabold text-xs flex items-center justify-center shrink-0">
-              GY
+            <!-- ป้ายวันที่สไตล์ปฏิทิน -->
+            <div class="w-11 h-11 rounded-xl bg-accentSoft border border-[var(--accent)]/25 text-accent flex flex-col items-center justify-center shrink-0 leading-none select-none">
+              <span class="font-num text-sm font-extrabold">${escapeHtml(dp.day)}</span>
+              <span class="text-[10px] font-bold tracking-wide mt-0.5 opacity-90">${escapeHtml(dp.month)}</span>
             </div>
+
+            <!-- สถานที่ + ปี / ชื่อคนโพสต์ -->
             <div class="min-w-0">
-              <div class="text-sm font-bold truncate">Gave &amp; Yo</div>
-              <div class="flex items-center flex-wrap gap-1.5 text-[11px] text-[var(--text-muted)]">
-                <span class="font-num">${formatDate(post.date)}</span>
-                ${locHtml}
+              <div class="text-sm font-bold text-[var(--text-primary)] truncate">
+                ${titleHtml}
+              </div>
+              <div class="flex items-center flex-wrap gap-1.5 text-[11px] text-[var(--text-muted)] mt-0.5">
+                ${metaHtml}
               </div>
             </div>
           </div>

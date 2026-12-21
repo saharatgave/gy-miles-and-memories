@@ -7,7 +7,7 @@
 import { setGlobalLoading } from "./layout.js";
 import { APP_CONFIG } from "./config.js";
 import { t } from "./i18n.js";
-
+import { getSavedUser } from "./auth.js";
 
 function getGasUrl() {
   const url = (APP_CONFIG.GAS_WEB_APP_URL || "").trim();
@@ -48,12 +48,21 @@ export function fetchAppState() {
 }
 
 export function mutateTrips({ action, pin, trip }) {
+  const actor = getSavedUser()?.username || "";
+  const payload = {
+    resource: "trips",
+    action,
+    pin,
+    trip: trip ? { ...trip, actor } : { actor }
+  };
+
   return withLoading(async () => {
     const url = getGasUrl();
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ resource: "trips", action, pin, trip })
+      // body: JSON.stringify({ resource: "trips", action, pin, trip })
+      body: JSON.stringify(payload)
     });
 
     if (!res.ok) throw new Error(`HTTP_ERROR_${res.status}`);
@@ -91,12 +100,21 @@ export function fetchPostsState() {
 }
 
 export function mutatePosts({ action, pin, post }) {
+  const actor = getSavedUser()?.username || "";
+  const payload = {
+    resource: "posts",
+    action,
+    pin,
+    post: post ? { ...post, actor } : { actor }
+  };
+
   return withLoading(async () => {
     const url = getGasUrl();
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ resource: "posts", action, pin, post })
+      // body: JSON.stringify({ resource: "posts", action, pin, post })
+      body: JSON.stringify(payload)
     });
 
     if (!res.ok) throw new Error(`HTTP_ERROR_${res.status}`);

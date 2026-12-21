@@ -51,6 +51,13 @@ function doPost(e) {
     const payload = (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
 
     const resource = String(payload.resource || "trips").trim().toLowerCase();
+    const action = String(payload.action || "").trim();
+
+    // check google auth
+    if (action === "verify_google_auth") {
+      const authResult = verifyGoogleAuth_(ss, payload.idToken);
+      return jsonResponse_(authResult);
+    }
 
     // 1. ตรวจสอบรหัส PIN แบบ Fail-Closed + Rate Limit (ใช้ร่วมกันทุกระบบ)
     const auth = verifyPinWithGuard_(ss, payload.pin);
@@ -174,6 +181,70 @@ function getConfigMap_(ss) {
   return map;
 }
 
+// ============================================================================
+// Google Sign-In Verification + Users Whitelist Mapping
+// ============================================================================
+function getUsersMap_(ss) {
+  const sheet = ss.getSheetByName("Users");
+  const map = {};
+  if (!sheet || sheet.getLastRow() < 2) return map;
+
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+  rows.forEach(([email, username, role]) => {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (cleanEmail) {
+      map[cleanEmail] = {
+        email: cleanEmail,
+        username: String(username || cleanEmail.split("@")[0]).trim(),
+        role: String(role || "viewer").trim()
+      };
+    }
+  });
+  return map;
+}
+
+function verifyGoogleAuth_(ss, idToken) {
+  if (!idToken) {
+    return { ok: false, error: "MISSING_GOOGLE_TOKEN" };
+  }
+
+  try {
+    const res = UrlFetchApp.fetch(
+      "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken),
+      { muteHttpExceptions: true }
+    );
+    if (res.getResponseCode() !== 200) {
+      return { ok: false, error: "INVALID_GOOGLE_TOKEN" };
+    }
+
+    const info = JSON.parse(res.getContentText() || "{}");
+    const email = String(info.email || "").trim().toLowerCase();
+    const emailVerified = String(info.email_verified) === "true";
+
+    if (!email || !emailVerified) {
+      return { ok: false, error: "EMAIL_NOT_VERIFIED" };
+    }
+
+    const usersMap = getUsersMap_(ss);
+    const user = usersMap[email];
+    if (!user) {
+      return { ok: false, error: "UNAUTHORIZED_EMAIL" };
+    }
+
+    return {
+      ok: true,
+      user: {
+        email: user.email,
+        username: user.username,
+        role: user.role,
+        picture: info.picture || ""
+      }
+    };
+  } catch (err) {
+    return { ok: false, error: "AUTH_CHECK_FAILED" };
+  }
+}
+
 /**
  * ส่งผลลัพธ์ JSON กลับไปยังหน้าเว็บ
  */
@@ -248,4 +319,112 @@ function trashDriveFileByUrl_(url) {
     // ข้ามกรณีไฟล์ถูกลบไปแล้ว หรือไม่มีสิทธิ์ลบไฟล์นั้น
     Logger.log("Skip trash file (" + match[1] + "): " + err.message);
   }
+}
+
+function authorizeUrlFetch() {
+  const res = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo", { muteHttpExceptions: true });
+  Logger.log("UrlFetch ready, HTTP status: " + res.getResponseCode());
+}
+
+// ============================================================================
+// Sheet Schema & Auto-Gen Manager (ศูนย์รวมการสร้างชีตทั้งหมดในไฟล์เดียว)
+// - ทุกฟังก์ชันแบบ ensure..._() ปลอดภัย: จะสร้างเฉพาะเมื่อชีตยังไม่มี (ไม่ลบข้อมูลเก่า)
+// - กด Run ฟังก์ชัน setupInitialSheets()
+// ============================================================================
+
+const CONFIG_HEADERS = ["key", "value"];
+const USERS_HEADERS  = ["email", "username", "role"];
+const TRIP_HEADERS = ["id", "country", "province", "place", "date", "tag", "note", "remark", "image", "created_at", "updated_at", "created_by", "updated_by"];
+const POST_HEADERS = ["id", "date", "location", "caption", "images", "created_at", "updated_at", "created_by", "updated_by"];
+
+// ข้อมูล 18 ทริปเริ่มต้น (ครบ 13 คอลัมน์ตรงตาม TRIP_HEADERS)
+const INITIAL_TRIPS_SEED = [
+  [1,  "ไทย", "ตาก",           "เดทแรก แพงดิน",                              "2019-02-01", "เดทพิเศษ",  "จุดเริ่มต้นของเราสองคน", "",             "", "", "", "", ""],
+  [2,  "ไทย", "ตาก",           "อุทยานตากสินมหาราช เที่ยวครั้งแรก",            "2019-02-11", "ธรรมชาติ",  "",                    "",             "", "", "", "", ""],
+  [3,  "ไทย", "ตาก",           "น้ำตกลานสาง (เที่ยวหาโยครั้งแรก)",             "2019-03-24", "ธรรมชาติ",  "",                    "",             "", "", "", "", ""],
+  [4,  "ไทย", "สุโขทัย",        "อุทยานประวัติศาสตร์สุโขทัย",                   "2019-10-11", "ธรรมชาติ",  "",                    "",             "", "", "", "", ""],
+  [5,  "ไทย", "เชียงใหม่",      "ฝึกงาน ป.ตรี หางดง",                         "2020-11-14", "ภูเขา",     "",                    "",             "", "", "", "", ""],
+  [6,  "ไทย", "เชียงใหม่",      "ม่อนแจ่มและอื่นๆ เที่ยวจริงๆจังๆ",              "2020-10-12", "ภูเขา",     "",                    "",             "", "", "", "", ""],
+  [7,  "ไทย", "กำแพงเพชร",     "ฝึกงาน ป.ตรี น้องโย",                        "2021-11-13", "เดทพิเศษ",  "",                    "",             "", "", "", "", ""],
+  [8,  "ไทย", "ชลบุรี",         "เกาะล้าน เที่ยวทะเลครั้งแรก",                  "2022-04-24", "ทะเล",      "",                    "",             "", "", "", "", ""],
+  [9,  "ไทย", "กรุงเทพมหานคร", "ท้องฟ้าจำลอง",                               "2022-11-19", "เดทพิเศษ",  "",                    "",             "", "", "", "", ""],
+  [10, "ไทย", "กรุงเทพมหานคร", "Siam square",                                "2023-01-14", "คาเฟ่",     "",                    "",             "", "", "", "", ""],
+  [11, "ไทย", "กรุงเทพมหานคร", "สวนสยาม Bangkok World สวนสนุกแรกเลย",       "2023-11-02", "เดทพิเศษ",  "",                    "",             "", "", "", "", ""],
+  [12, "ไทย", "ชลบุรี",         "ทะเล ริมหาดพัทยา",                           "2023-04-29", "ทะเล",      "",                    "",             "", "", "", "", ""],
+  [13, "ไทย", "กรุงเทพมหานคร", "ตึกใบหยก",                                   "2023-02-07", "เดทพิเศษ",  "",                    "",             "", "", "", "", ""],
+  [14, "ไทย", "นนทบุรี",        "เกาะเกร็ด",                                   "2023-02-07", "คาเฟ่",     "",                    "",             "", "", "", "", ""],
+  [15, "ไทย", "กาญจนบุรี",      "น้ำตกเอราวัณ",                               "2023-09-09", "ธรรมชาติ",  "",                    "",             "", "", "", "", ""],
+  [16, "ไทย", "ระยอง",         "ปาร์ตี้มุมเดิม ถือว่าเที่ยวทะเลระยองแรก",       "2023-10-21", "ทะเล",      "",                    "",             "", "", "", "", ""],
+  [17, "ไทย", "เชียงใหม่",      "เชียงใหญ่เฟส 4",                             "2023-11-18", "คอนเสิร์ต", "",                    "",             "", "", "", "", ""],
+  [18, "ไทย", "ชลบุรี",         "เกาะล้าน เที่ยวพร้อมครอบครัวและน้องโย",       "2024-03-14", "ทะเล",      "",                    "ไปกับครอบครัว", "", "", "", "", ""]
+];
+
+/**
+ * [PUBLIC] กด Run จาก Dropdown เพื่อสร้างชีตที่ยังขาดให้ครบทั้ง 4 ชีตในทีเดียว
+ * (สร้าง: Config, Users, Trips พร้อม 18 ทริปเริ่มต้น, Posts — ปลอดภัย ไม่ทับข้อมูลเดิม)
+ */
+function setupInitialSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureConfigSheet_(ss);
+  ensureUsersSheet_(ss);
+  ensureTripsSheet_(ss);
+  ensurePostsSheet_(ss);
+  Logger.log("All sheets ready: Config, Users, Trips, Posts");
+}
+
+/**
+ * [AUTO-GEN] ใช้สร้างชีต "Config" (เก็บ pin และ anniv_date)
+ */
+function ensureConfigSheet_(ss) {
+  let sheet = ss.getSheetByName("Config");
+  if (!sheet) {
+    sheet = ss.insertSheet("Config");
+    sheet.getRange(1, 1, 3, CONFIG_HEADERS.length).setValues([
+      CONFIG_HEADERS,
+      ["pin", "xxxxx"],
+      ["anniv_date", "2019-01-05"]
+    ]);
+  }
+  return sheet;
+}
+
+/**
+ * [AUTO-GEN] ใช้สร้างชีต "Users" (เก็บ Whitelist อีเมลและชื่อแสดงผลสำหรับ Google Sign-In)
+ */
+function ensureUsersSheet_(ss) {
+  let sheet = ss.getSheetByName("Users");
+  if (!sheet) {
+    sheet = ss.insertSheet("Users");
+    sheet.getRange(1, 1, 3, USERS_HEADERS.length).setValues([
+      USERS_HEADERS,
+      ["saharat1913@gmail.com", "Gave", "admin"],
+      ["yogurt@gmail.com", "Yo", "admin"]
+    ]);
+  }
+  return sheet;
+}
+
+/**
+ * [AUTO-GEN] ใช้สร้างชีต "Trips" (เก็บประวัติการเที่ยว 13 คอลัมน์ + ใส่ข้อมูล 18 ทริปเริ่มต้นอัตโนมัติถ้าเพิ่งสร้างชีตใหม่)
+ */
+function ensureTripsSheet_(ss) {
+  let sheet = ss.getSheetByName("Trips");
+  if (!sheet) {
+    sheet = ss.insertSheet("Trips");
+    const rows = [TRIP_HEADERS, ...INITIAL_TRIPS_SEED];
+    sheet.getRange(1, 1, rows.length, TRIP_HEADERS.length).setValues(rows);
+  }
+  return sheet;
+}
+
+/**
+ * [AUTO-GEN] ใช้สร้างชีต "Posts" (เก็บโพสต์รูปหน้า Feed 9 คอลัมน์)
+ */
+function ensurePostsSheet_(ss) {
+  let sheet = ss.getSheetByName("Posts");
+  if (!sheet) {
+    sheet = ss.insertSheet("Posts");
+    sheet.appendRow(POST_HEADERS);
+  }
+  return sheet;
 }

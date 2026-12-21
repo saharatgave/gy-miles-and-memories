@@ -8,7 +8,9 @@
 export const APP_CONFIG = {
   // [สำคัญ / REQUIRED] URL ของ Google Apps Script Web App ที่ Deploy แล้ว
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbwSB_N8R6lCGBLRl9mkFRPGSVZhFnOWzaX3NY_5Jko4yaCPq644lWvsgwfkjJ9eU1gMtA/exec",
-  // GAS_WEB_APP_URL: "",
+  // GAS_WEB_APP_URL: "",-
+
+  GOOGLE_CLIENT_ID: "615369320445-6u5gmlhr97c5bbuhj0et6mitrd6j4qij.apps.googleusercontent.com",
 
   // ค่าสำรองวันเริ่มคบกัน (2019-Jan-05) — ระบบจะดึง anniv_date จากชีต Config มาทับอัตโนมัติ
   FALLBACK_ANNIV_DATE: "2019-01-05",

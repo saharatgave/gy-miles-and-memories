@@ -38,6 +38,14 @@ export const I18N = {
     themeLightLabel: "โหมดสว่าง",
     themeDarkLabel: "โหมดมืด",
 
+    loginPageTitle: "เข้าสู่ระบบ — GY | Miles & Memories",
+    loginSubtitle: "เข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาต",
+    loginChecking: "กำลังตรวจสอบสิทธิ์...",
+    loginErrUnauthorized: "อีเมลนี้ไม่มีสิทธิ์เข้าใช้งานระบบ",
+    loginErrFailed: "เข้าสู่ระบบไม่สำเร็จ ({code})",
+    loginErrNetwork: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่",
+    btnLogout: "ออกจากระบบ",
+
     // Tabs & KPIs
     tabThailand: "🇹🇭 ประเทศไทย",
     tabWorld: "🌍 แผนที่โลก",
@@ -152,6 +160,8 @@ export const I18N = {
     btnDeleting: "กำลังลบ...",
     btnOpenOriginal: "เปิดรูปขนาดจริง (Drive)",
     pinModalDeleteDesc: "กรอกรหัสยืนยันเพื่อลบข้อมูลออกจาก Google Sheet",
+    feedPostedBy: "โพสต์โดย",
+    feedEditedBy: "แก้ไขโดย",
 
     // Guide Page (guide.html)
     guideBadge: "📖 Guide Book",
@@ -290,6 +300,14 @@ export const I18N = {
     themeLightLabel: "Light",
     themeDarkLabel: "Dark",
 
+    loginPageTitle: "Sign In — GY | Miles & Memories",
+    loginSubtitle: "Sign in with an authorized Google account",
+    loginChecking: "Verifying access...",
+    loginErrUnauthorized: "This email is not authorized to access this site",
+    loginErrFailed: "Sign in failed ({code})",
+    loginErrNetwork: "Unable to connect to the server. Please try again",
+    btnLogout: "Sign out",
+
     // Tabs & KPIs
     tabThailand: "🇹🇭 Thailand",
     tabWorld: "🌍 World Map",
@@ -404,6 +422,8 @@ export const I18N = {
     btnDeleting: "Deleting...",
     btnOpenOriginal: "Open Original (Drive)",
     pinModalDeleteDesc: "Enter your PIN to permanently delete this record",
+    feedPostedBy: "Posted by",
+    feedEditedBy: "Edited by",
 
     // Guide Page (guide.html)
     guideBadge: "📖 Guide Book",

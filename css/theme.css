@@ -459,3 +459,53 @@ html[data-theme="dark"] .field-error {
 .mobile-bottom-bar {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* ============================================================================
+   Login Overlay — Subtle Gradient Background + Glassmorphism Card
+   ============================================================================ */
+.login-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  /* พื้นหลังไล่เฉดบางๆ เข้ากับธีม Light (ฟ้า-ชมพูอ่อน) */
+  background:
+    radial-gradient(circle at 15% 20%, rgba(14, 165, 233, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(244, 63, 94, 0.12), transparent 45%),
+    linear-gradient(135deg, #f8fafc 0%, #f1f6fb 50%, #fdf2f8 100%);
+}
+
+html[data-theme="dark"] .login-backdrop {
+  /* พื้นหลังไล่เฉดบางๆ เข้ากับธีม Dark (พลัมเข้ม-ชมพูโรส) */
+  background:
+    radial-gradient(circle at 15% 20%, rgba(244, 114, 182, 0.16), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(157, 23, 77, 0.22), transparent 45%),
+    linear-gradient(135deg, #0c090d 0%, #151017 55%, #1f1420 100%);
+}
+
+/* ตัว Card หลักแบบ Glassmorphism */
+.login-glass-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 2.25rem 1.75rem;
+  border-radius: 1.75rem;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow:
+    0 20px 50px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  text-align: center;
+}
+
+html[data-theme="dark"] .login-glass-card {
+  background: rgba(21, 16, 23, 0.62);
+  border: 1px solid rgba(244, 114, 182, 0.22);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}

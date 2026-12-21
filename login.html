@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Login — GY | Miles &amp; Memories</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
+  <meta id="metaThemeColor" name="theme-color" content="#0ea5e9" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="GY" />
+
+  <meta name="robots" content="noindex, nofollow" /> <!-- ห้าม google search / bot check link -->
+  
+  <link rel="stylesheet" href="./vendor/fonts.css" />
+
+  <!-- Tailwind CSS CDN + Config -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Thai"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            num: ['"Plus Jakarta Sans"', '"IBM Plex Sans Thai"', 'sans-serif'],
+          },
+          colors: {
+            surface: 'var(--bg-surface)',
+            page: 'var(--bg-page)',
+            subtle: 'var(--bg-subtle)',
+            accent: 'var(--accent)',
+            accentSoft: 'var(--accent-soft)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Theme CSS (ที่มี .login-backdrop & .login-glass-card ที่เพิ่มไว้ใน Step 4) -->
+  <link rel="stylesheet" href="css/theme.css" />
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  
+</head>
+<body class="font-sans antialiased text-[var(--text-primary)]">
+
+    <div id="loginWaveBar" class="top-wave-bar" aria-hidden="true"></div>
+
+    <main class="login-backdrop">
+        <div class="login-glass-card relative space-y-5 animate-fade">
+        <!-- ปุ่มสลับภาษา TH/EN มุมขวาบนของการ์ด -->
+        <button id="btnLoginLang" type="button"
+            class="absolute top-4 right-4 px-2.5 py-1 rounded-full text-[11px] font-bold border border-[var(--border)] bg-[var(--bg-surface)]/70 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-accent transition-colors">
+            TH / EN
+        </button>
+
+        <!-- Icon -->
+        <div class="w-14 h-14 mx-auto rounded-full bg-accentSoft border border-[var(--accent)]/30 flex items-center justify-center shadow-sm">
+            <svg class="w-7 h-7 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21c-4.5-4.35-7-7.7-7-11a7 7 0 1 1 14 0c0 3.3-2.5 6.65-7 11z" />
+            <path fill="currentColor" stroke="none" d="M12 12.6l-2.1-2.05a1.55 1.55 0 0 1 2.1-2.25 1.55 1.55 0 0 1 2.1 2.25L12 12.6z" />
+            </svg>
+        </div>
+
+        <!-- Title -->
+        <div>
+            <h1 class="font-num text-xl font-extrabold tracking-tight">
+            GY <span class="text-accent font-normal">|</span> Miles &amp; Memories
+            </h1>
+            <p data-i18n="loginSubtitle" class="text-xs text-[var(--text-secondary)] mt-1">
+            เข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาต
+            </p>
+        </div>
+
+        <!-- Google Sign-In Button -->
+        <div class="flex justify-center pt-1 min-h-[44px]">
+            <div id="googleSignInBtn"></div>
+        </div>
+
+        <!-- Status / Error Message -->
+        <p id="loginStatusMsg" class="hidden text-xs font-medium text-[var(--text-secondary)]"></p>
+        <p id="loginErrorMsg" class="hidden text-xs font-medium text-rose-500 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2"></p>
+
+        <p class="text-[11px] text-[var(--text-muted)]">
+            Private Archive • Gave &amp; Yo
+        </p>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initLoginPage } from "./js/core/auth.js";
+        initLoginPage();
+    </script>
+</body>
+</html>

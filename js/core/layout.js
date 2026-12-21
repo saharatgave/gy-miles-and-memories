@@ -8,6 +8,7 @@ import { APP_CONFIG, NAV_MENU_CONFIG } from "./config.js";
 import { initSharedThemeToggle, getSavedLang } from "./prefs.js";
 import { t, setLang, getLang } from "./i18n.js";
 import { setFieldError } from "./validation.js";
+import { requireAuth, logoutUser } from "./auth.js";
 
 let activePinCallback = null;
 let activePinAction = "create";
@@ -225,6 +226,10 @@ export function initSharedLayout({
   maxWidthClass = "max-w-6xl",
   onLangChange = null
 } = {}) {
+
+  const currentUser = requireAuth();
+  if (!currentUser) return; // กำลังเด้งไป login.html
+
   const slot = document.getElementById("sharedLayoutSlot");
   if (!slot) return;
   slot.classList.add("contents");
@@ -395,6 +400,31 @@ export function initSharedLayout({
           </div>
           
           ${footerNavHtml}
+
+          <!-- Logged-in User Card & Logout (Light: White Minimal / Dark: Rose Plum) -->
+          <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-white dark:bg-[#1f1722] border border-[var(--border)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <!-- Avatar วงกลมตัวอักษรย่อตามสีธีม -->
+              <div id="drawerUserAvatar"
+                class="w-9 h-9 rounded-full bg-accentSoft text-accent border border-[var(--accent)]/20 flex items-center justify-center font-num font-bold text-sm shrink-0 select-none">
+                U
+              </div>
+              <div class="min-w-0 leading-tight">
+                <div id="drawerUserName" class="text-xs font-bold text-[var(--text-primary)] truncate"></div>
+                <div class="flex items-center gap-1 mt-0.5 text-[10.5px] text-[var(--text-muted)]">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                  <span id="drawerUserEmail" class="truncate"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ปุ่มออกจากระบบแบบ Pill -->
+            <button id="btnLogout" type="button" data-i18n="btnLogout"
+              class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-rose-500 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/20 hover:bg-rose-100 dark:hover:bg-rose-500/20 active:scale-95 transition-all shrink-0">
+              ออกจากระบบ
+            </button>
+          </div>
+
           <div class="flex items-center gap-2 text-xs text-[var(--text-muted)] px-1 pt-1">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span>GY v1.0 | </span>
@@ -667,4 +697,15 @@ export function initSharedLayout({
       closeImageLightbox();
     }
   });
+
+  const nameEl = document.getElementById("drawerUserName");
+  const avatarEl = document.getElementById("drawerUserAvatar");
+  const emailEl = document.getElementById("drawerUserEmail");
+
+  if (nameEl) nameEl.textContent = currentUser.username;
+  if (avatarEl) avatarEl.textContent = (currentUser.username || "U").charAt(0).toUpperCase();
+  if (emailEl) emailEl.textContent = currentUser.email || "";
+
+  const btnLogout = document.getElementById("btnLogout");
+  if (btnLogout) btnLogout.onclick = logoutUser;
 }
