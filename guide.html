@@ -46,10 +46,14 @@
   <style>
     .anchor-offset { scroll-margin-top: 84px; }
 
-    details.dev-card > summary { list-style: none; cursor: pointer; }
-    details.dev-card > summary::-webkit-details-marker { display: none; }
-    details.dev-card .chevron { transition: transform 0.2s ease; }
-    details.dev-card[open] .chevron { transform: rotate(180deg); }
+    details.dev-card > summary,
+    details.study-card > summary { list-style: none; cursor: pointer; }
+    details.dev-card > summary::-webkit-details-marker,
+    details.study-card > summary::-webkit-details-marker { display: none; }
+    details.dev-card .chevron,
+    details.study-card .chevron { transition: transform 0.2s ease; }
+    details.dev-card[open] .chevron,
+    details.study-card[open] .chevron { transform: rotate(180deg); }
 
     pre::-webkit-scrollbar { height: 6px; width: 6px; }
     pre::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
@@ -88,6 +92,10 @@
         <a href="#dev-guide" data-i18n="guideJumpDev"
           class="btn-lift inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface border border-[var(--border)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-secondary)] hover:text-accent">
           🛠️ สำหรับ Dev (กันลืม)
+        </a>
+        <a href="#study-guide"
+          class="btn-lift inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface border border-[var(--border)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-secondary)] hover:text-accent">
+          📚 ศึกษาการทำงานของโค้ด (7 หมวด)
         </a>
       </div>
     </section>
@@ -558,6 +566,448 @@ anniv_date | 2019-01-05</pre>
 
       </div>
     </section>
+
+    <!-- Divider -->
+    <div class="pt-1">
+      <div class="border-t border-dashed border-[var(--border)]"></div>
+    </div>
+
+    <!-- ======================================================================
+         SECTION 3: ศึกษาการทำงานของโค้ด (Code Deep Dive — ภาษาไทย)
+         รวมเนื้อหาทั้ง 7 หมวดหมู่ + เจาะลึกเทคนิคที่ถามเพิ่มเติม
+         ====================================================================== -->
+    <section id="study-guide" class="anchor-offset stagger-3 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="w-9 h-9 rounded-2xl bg-accentSoft text-accent flex items-center justify-center font-num font-bold text-sm shrink-0">3</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-lg sm:text-xl font-bold">ศึกษาการทำงานของโค้ด</h2>
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-accentSoft text-accent">
+                Code Deep Dive · 7 หมวด
+              </span>
+            </div>
+            <p class="text-xs text-[var(--text-muted)]">
+              สรุปการทำงานของโค้ดทั้งระบบแบบไล่ทีละเรื่อง ตั้งแต่สถาปัตยกรรมหน้าเว็บ แผนที่ D3.js ระบบส่วนกลาง ฟีเจอร์ หลังบ้าน Apps Script ไปจนถึง PWA (ภาษาไทย)
+            </p>
+          </div>
+        </div>
+
+        <button id="btnToggleAllStudy" type="button"
+          class="self-start sm:self-auto h-8 px-3.5 rounded-full border border-[var(--border)] bg-surface hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-secondary)] hover:text-accent transition-colors shrink-0">
+          <span>ขยายทั้งหมด</span>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+
+        <!-- STUDY 1: Architecture -->
+        <details class="study-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden" open>
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🏗️</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold">หมวดที่ 1: โครงสร้างโปรเจกต์และสถาปัตยกรรม (Architecture)</h3>
+                <p class="text-[11px] text-[var(--text-muted)]">Modular (core/ vs features/), layout.js, Strict Cloud-Only, setGlobalLoading &amp; return await fn()</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-3 border-t border-[var(--border)] space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">1.1 การจัดโครงสร้างไฟล์แบบ Modular (<code class="font-mono text-accent">core/</code> vs <code class="font-mono text-accent">features/</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>Multi-Page App (1 ระบบ = 1 ไฟล์ HTML):</strong> แยก <code class="font-mono">index.html</code> (แผนที่), <code class="font-mono">feed.html</code> (ฟีดรูปภาพ), <code class="font-mono">guide.html</code> (คู่มือ) และ <code class="font-mono">login.html</code> ทำให้แต่ละหน้าเบาและโหลดไว (เช่น หน้าฟีดไม่ต้องโหลด D3.js)</li>
+                <li><strong><code class="font-mono">js/core/</code> (ส่วนกลาง — แก้จุดเดียวมีผลทั้งเว็บ):</strong> เก็บ <code class="font-mono">config.js</code>, <code class="font-mono">layout.js</code>, <code class="font-mono">auth.js</code>, <code class="font-mono">api.js</code>, <code class="font-mono">prefs.js</code>, <code class="font-mono">i18n.js</code> และ <code class="font-mono">validation.js</code></li>
+                <li><strong><code class="font-mono">js/features/</code> (แยกกล่องตามฟีเจอร์):</strong> <code class="font-mono">atlas/</code> คุมหน้าแผนที่และไทม์ไลน์, <code class="font-mono">feed/</code> คุมหน้าฟีดและย่อรูป ส่วน <code class="font-mono">vendor/</code> เก็บไลบรารีและไฟล์แผนที่ไว้ใช้แบบ Offline</li>
+                <li><strong>ES Modules:</strong> ใช้ <code class="font-mono">&lt;script type="module"&gt;</code> ร่วมกับ <code class="font-mono">import</code> / <code class="font-mono">export</code> เพื่อดึงเฉพาะฟังก์ชันที่ต้องใช้โดยไม่ให้ตัวแปรชนกัน</li>
+                <li><strong>ฝั่งหลังบ้านแบบแยกหน้าที่:</strong> <code class="font-mono">Code.gs</code> เป็น Router + ศูนย์รวมสร้างชีต, <code class="font-mono">TripsService.gs</code> คุมชีต <code class="font-mono">Trips</code> และ <code class="font-mono">PostsService.gs</code> คุมชีต <code class="font-mono">Posts</code> + อัปโหลดรูปลง Google Drive</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">1.2 การสร้าง Layout ส่วนกลาง (<code class="font-mono text-accent">js/core/layout.js</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li>ทุกหน้า HTML วางแค่จุดเสียบ <code class="font-mono">&lt;div id="sharedLayoutSlot"&gt;&lt;/div&gt;</code> แล้วเรียก <code class="font-mono">initSharedLayout(...)</code> เพื่อวาด Top Bar, Drawer, Bottom Bar, <code class="font-mono">#pinModal</code>, Lightbox และ <code class="font-mono">#toast</code> จากที่เดียว</li>
+                <li>วาดเมนูอัตโนมัติจาก <code class="font-mono">NAV_MENU_CONFIG</code> ใน <code class="font-mono">config.js</code> หากตั้ง <code class="font-mono">external: true</code> (เช่น ลิงก์โฟลเดอร์ Plan Trip) จะเติม <code class="font-mono">target="_blank" rel="noopener noreferrer"</code> และไอคอน <code class="font-mono">↗</code> ให้เอง</li>
+                <li>รวมงานส่วนกลางไว้ครบ: ตรวจล็อกอินบรรทัดแรกสุดด้วย <code class="font-mono">requireAuth()</code>, แสดงการ์ดโปรไฟล์ + ปุ่มออกจากระบบใน Drawer และลงทะเบียน Service Worker (<code class="font-mono">./sw.js</code>)</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">1.3 แนวคิด Strict Cloud-Only</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li>ไม่เก็บข้อมูลทริปใน <code class="font-mono">localStorage</code> และไม่ฝังทริปในโค้ดหน้าเว็บ (เก็บใน <code class="font-mono">localStorage</code> เฉพาะค่าภาษา/ธีม และ Session ล็อกอิน)</li>
+                <li>ดึงข้อมูลสดจาก Google Sheets ทุกครั้งด้วย <code class="font-mono">{ cache: "no-store" }</code> หากยังไม่ได้ตั้งค่า <code class="font-mono">GAS_WEB_APP_URL</code> จะโยน <code class="font-mono">MISSING_CONFIG_URL</code> แล้วแสดงหน้าจอแจ้งเตือนให้ไปตั้งค่าทันที</li>
+                <li>ในระบบ Offline PWA (<code class="font-mono">sw.js</code>) จะแคชเฉพาะเปลือกแอป (App Shell) แต่ปล่อยคำขอ Google Sheet / Drive ออกเน็ตสดเสมอ</li>
+              </ul>
+            </div>
+
+            <!-- Deep Dive Box: setGlobalLoading & return await fn() -->
+            <div class="p-4 rounded-xl bg-subtle/70 border border-[var(--border)] space-y-2.5">
+              <div class="font-bold text-accent">💡 เจาะลึกเพิ่มเติม: <code class="font-mono">setGlobalLoading</code> และทำไมต้อง <code class="font-mono">return await fn();</code></div>
+              <p>
+                <code class="font-mono">setGlobalLoading(isLoading)</code> ใน <code class="font-mono">js/core/layout.js</code> ใช้ตัวนับ <code class="font-mono">pendingRequests</code> (แทน <code class="font-mono">true/false</code> ธรรมดา) เพื่อรองรับการยิง API ซ้อนกันหลายตัวพร้อมกัน — แถบคลื่นแสงด้านบนจอ (<code class="font-mono">#globalWaveBar</code>) จะดับลงก็ต่อเมื่อคำขอทุกตัวเสร็จหมด (<code class="font-mono">pendingRequests === 0</code>) และใช้ <code class="font-mono">Math.max(0, ...)</code> กันค่าติดลบ
+              </p>
+              <div class="relative">
+                <button type="button" data-copy-target="codeWithLoading"
+                  class="copy-btn absolute right-2.5 top-2.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white transition-colors">
+                  Copy
+                </button>
+                <pre id="codeWithLoading" class="rounded-xl bg-slate-900 text-slate-100 dark:bg-black/50 border border-[var(--border)] p-3.5 pr-16 font-mono text-[11.5px] leading-relaxed overflow-x-auto">// js/core/api.js — ครอบฟังก์ชันยิง API ทุกตัวด้วย withLoading
+async function withLoading(fn) {
+  setGlobalLoading(true);
+  try {
+    return await fn(); // ต้องมี await เพื่อรอให้ fn() เสร็จจริงก่อนเข้า finally
+  } finally {
+    setGlobalLoading(false); // ไม่ว่าสำเร็จหรือ Error แถบโหลดจะปิดเสมอ ไม่ค้าง
+  }
+}</pre>
+              </div>
+              <p>
+                <strong>ทำไมต้องมี <code class="font-mono">await</code> หน้า <code class="font-mono">fn()</code>?</strong> ถ้าเขียนแค่ <code class="font-mono">return fn();</code> บล็อก <code class="font-mono">finally</code> จะทำงานและสั่งปิดแถบโหลดทันทีในเสี้ยววินาทีทั้งที่ <code class="font-mono">fetch</code> ยังไม่เสร็จ แต่พอใส่ <code class="font-mono">return await fn();</code> โค้ดจะยืนรออยู่ใน <code class="font-mono">try</code> จนได้คำตอบ (หรือ Error) ก่อนค่อยวิ่งเข้า <code class="font-mono">finally</code> เพื่อปิดแถบโหลดตรงจังหวะพอดี
+              </p>
+            </div>
+          </div>
+        </details>
+
+        <!-- STUDY 2: UI, Theme & Responsive -->
+        <details class="study-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🎨</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold">หมวดที่ 2: หน้าตา ธีมสี และการรองรับมือถือ (UI, Theme &amp; Responsive)</h3>
+                <p class="text-[11px] text-[var(--text-muted)]">CSS Variables + Tailwind Dark Mode, Bottom Bar, Safe Area, Proxy Click &amp; Micro-Interactions</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-3 border-t border-[var(--border)] space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">2.1 ระบบธีม Light / Dark Mode (<code class="font-mono text-accent">css/theme.css</code> + Tailwind + <code class="font-mono text-accent">prefs.js</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li>ตั้งค่า Tailwind เป็น <code class="font-mono">darkMode: ['selector', '[data-theme="dark"]']</code> และผูกสีทั้งหมด (<code class="font-mono">bg-page</code>, <code class="font-mono">bg-surface</code>, <code class="font-mono">bg-accent</code> รวมถึงสีแผนที่ <code class="font-mono">--map-lv1..lv4</code>) เข้ากับ CSS Variables</li>
+                <li>โหมดสว่างใช้โทนฟ้า (<code class="font-mono">#0ea5e9</code>) และโหมดมืดเปลี่ยนเป็นโทนชมพู (<code class="font-mono">#f472b6</code>) พร้อมสั่ง <code class="font-mono">updateBrowserThemeColor()</code> เปลี่ยนสีแถบบนของเบราว์เซอร์มือถือให้เข้าชุดกัน</li>
+                <li>ช่องฟอร์มใช้ <code class="font-mono">[color-scheme:light] dark:[color-scheme:dark]</code> เพื่อให้ลูกศร Dropdown และปฏิทินเลือกวันที่เปลี่ยนเป็นโทนมืดอัตโนมัติ</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">2.2 Responsive Navigation &amp; Safe Area (จุดตัด <code class="font-mono text-accent">md: 768px</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>จอคอม/แท็บเล็ต (<code class="font-mono">md+</code>):</strong> ซ่อน Bottom Bar แล้วแสดง Top Bar เต็มรูปแบบ (โลโก้ → ชื่อเว็บ + ป้ายนับวัน → ปุ่มเมนู 3 ขีด ด้านซ้าย และปุ่มภาษา/ธีม/ปุ่มหลัก ด้านขวา)</li>
+                <li><strong>จอมือถือ (<code class="font-mono">&lt; md</code>):</strong> แสดง App-Style Bottom Bar 3 ปุ่ม (หน้าหลัก / ปุ่มกลางที่เปลี่ยนตามหน้า / อื่นๆ) และย้ายปุ่มสลับภาษา TH/EN กับธีมเข้าไปไว้ด้านล่าง Drawer</li>
+                <li><strong>เทคนิค Proxy Click:</strong> ปุ่มบนมือถือสั่ง <code class="font-mono">.click()</code> ไปที่ปุ่มฝั่ง PC (เช่น <code class="font-mono">#btnMenuOpen</code> หรือ <code class="font-mono">#desktopRightAction button</code>) ทำให้ไม่ต้องเขียน Logic ซ้ำ 2 รอบ</li>
+                <li><strong>Safe Area บน iPhone:</strong> ใช้ <code class="font-mono">viewport-fit=cover</code> คู่กับ <code class="font-mono">env(safe-area-inset-bottom, 0px)</code> กันแถบล่างชนขีด Home Indicator และดันเนื้อหากับ <code class="font-mono">#toast</code> ให้พ้นแถบเมนู</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">2.3 ส่วนประกอบ UI โต้ตอบผู้ใช้ &amp; Micro-Interactions</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>Drawer:</strong> ใช้ <code class="font-mono">opacity-0</code> + <code class="font-mono">-translate-x-full</code> ร่วมกับ <code class="font-mono">requestAnimationFrame</code> ให้เลื่อนเปิด-ปิดนุ่มนวล</li>
+                <li><strong>แอนิเมชันเสริม:</strong> <code class="font-mono">stagger-1..3</code> ค่อยๆ โผล่ไล่จังหวะตอนเปิดหน้า, <code class="font-mono">btn-lift</code> ยกปุ่มเบาๆ ตอนชี้เมาส์, คลื่น 5 แท่ง (<code class="font-mono">.wave-loader</code>) ตอนโหลดหน้า และจุดเด้ง (<code class="font-mono">.wave-dots</code>) บนปุ่มตอนกำลังบันทึก/ลบ</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+        <!-- STUDY 3: D3.js Interactive Maps -->
+        <details class="study-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🗺️</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold">หมวดที่ 3: ระบบแผนที่แบบ Interactive (D3.js &amp; Vector Maps)</h3>
+                <p class="text-[11px] text-[var(--text-muted)]">GeoJSON/TopoJSON, Projection, Name Matching, Heatmap, d3.zoom() &amp; Click-to-Filter</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-3 border-t border-[var(--border)] space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">3.1 การวาดแผนที่ด้วย D3.js &amp; GeoJSON/TopoJSON (<code class="font-mono text-accent">atlas-maps.js</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li>โหลดไฟล์พิกัดจากโฟลเดอร์ <code class="font-mono">vendor/</code> (<code class="font-mono">thailand.json</code> 77 จังหวัด และ <code class="font-mono">countries-110m.json</code> แผนที่โลก) เพื่อให้รองรับ Offline</li>
+                <li>แปลง TopoJSON กลับเป็น GeoJSON ด้วย <code class="font-mono">topojson.feature(...)</code> และตัดทวีป <code class="font-mono">Antarctica</code> ออกจากแผนที่โลก</li>
+                <li>คำนวณสเกลให้พอดีกรอบด้วย <code class="font-mono">d3.geoMercator().fitExtent(...)</code> (แผนที่ไทย) และ <code class="font-mono">d3.geoNaturalEarth1().fitExtent(...)</code> (แผนที่โลก) แล้ววาดเส้น <code class="font-mono">&lt;path class="region-path"&gt;</code> ลงใน <code class="font-mono">&lt;svg&gt;</code> ผ่าน <code class="font-mono">d3.geoPath()</code></li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">3.2 การจับคู่ชื่อและการไล่สี Heatmap</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>จับคู่ชื่อจังหวัดไทย:</strong> <code class="font-mono">matchThaiProvinceName(props)</code> เทียบทั้งชื่อไทย ชื่ออังกฤษ และตารางคำพ้อง (<code class="font-mono">aliases</code> เช่น <code class="font-mono">bangkokmetropolis</code>, <code class="font-mono">phang-nga</code>) ให้ตรงกับ <code class="font-mono">THAI_PROVINCES</code></li>
+                <li><strong>จับคู่ประเทศแผนที่โลก:</strong> ใช้ <code class="font-mono">COUNTRY_NAME_MAP</code> แปลงชื่อไทยในชีตไปเทียบชื่ออังกฤษในไฟล์ World Atlas</li>
+                <li><strong>ไล่สีตามจำนวนครั้ง:</strong> <code class="font-mono">getHeatColor()</code> / <code class="font-mono">getWorldHeatColor()</code> คืนค่าเป็น CSS Variables (<code class="font-mono">--map-empty</code>, <code class="font-mono">--map-lv1..lv4</code>) เมื่อเพิ่ม/ลบทริป แค่เรียก <code class="font-mono">updateThailandMapColors()</code> เปลี่ยนสี <code class="font-mono">fill</code> ของเส้นเดิมโดยไม่ต้องวาดแผนที่ใหม่</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">3.3 การซูม-ลาก และปฏิสัมพันธ์บนแผนที่</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>ซูมและลาก:</strong> ใช้ <code class="font-mono">d3.zoom().scaleExtent([1, 8])</code> นำ <code class="font-mono">event.transform</code> ไปใส่ให้กลุ่ม <code class="font-mono">&lt;g&gt;</code> ข้างใน พร้อมคลาส <code class="font-mono">touch-none</code> กันนิ้วลากบนมือถือไปเลื่อนหน้าเว็บ และปุ่ม <code class="font-mono">+ / − / ⟲</code> ที่ใช้ <code class="font-mono">d3.zoomIdentity</code> รีเซ็ตมุมมอง</li>
+                <li><strong>Tooltip ลอยตามเมาส์:</strong> คำนวณตำแหน่งเทียบ <code class="font-mono">getBoundingClientRect()</code> แล้วครอบด้วย <code class="font-mono">Math.min / Math.max</code> กันป้ายล้นตกขอบแผนที่</li>
+                <li><strong>Click-to-Filter:</strong> คลิกจังหวัดส่งชื่อกลับไปให้ <code class="font-mono">atlas-app.js</code> ผ่าน <code class="font-mono">onSelectProvince(provKey)</code> เพื่อกรองไทม์ไลน์ทันที (คลิกซ้ำเพื่อยกเลิกการกรอง)</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+        <!-- STUDY 4: Frontend Core Systems -->
+        <details class="study-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">⚙️</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold">หมวดที่ 4: ระบบส่วนกลางฝั่งหน้าเว็บ (Frontend Core Systems)</h3>
+                <p class="text-[11px] text-[var(--text-muted)]">i18n.js &amp; แนวทางหัดทำ, Custom Validation, ย่อรูป Canvas / Lightbox และ auth.js</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-3 border-t border-[var(--border)] space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">4.1 ระบบ 2 ภาษาและการจำค่าตั้งต้น (<code class="font-mono text-accent">i18n.js</code> &amp; <code class="font-mono text-accent">prefs.js</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li>เก็บคำแปลทั้งหมดในออบเจ็กต์ <code class="font-mono">th</code> และ <code class="font-mono">en</code> แปะแอตทริบิวต์ <code class="font-mono">data-i18n</code> / <code class="font-mono">data-i18n-placeholder</code> ใน HTML แล้วให้ <code class="font-mono">setLang()</code> วนอัปเดตข้อความทั้งหน้าโดยไม่ต้องรีโหลด</li>
+                <li><code class="font-mono">prefs.js</code> เก็บค่าภาษาและธีมสีล่าสุดใน <code class="font-mono">localStorage</code> เพื่อซิงก์ข้ามหน้าเวลาสลับไปมาระหว่าง <code class="font-mono">index</code> / <code class="font-mono">feed</code> / <code class="font-mono">guide</code> / <code class="font-mono">login</code></li>
+              </ul>
+            </div>
+
+            <!-- Deep Dive Box: i18n standard & starter -->
+            <div class="p-4 rounded-xl bg-subtle/70 border border-[var(--border)] space-y-2.5">
+              <div class="font-bold text-accent">💡 เจาะลึกเพิ่มเติม: มาตรฐาน <code class="font-mono">i18n</code> และแนวทางหัดทำเอง</div>
+              <p>
+                <strong>i18n</strong> (Internationalization) ด้วยพจนานุกรม + <code class="font-mono">t(key)</code> + <code class="font-mono">data-i18n</code> เป็น Pattern มาตรฐานสากล สำหรับเว็บ HTML/JS ล้วน <strong>ไม่ต้องลง Library</strong> ก็ทำได้เบาและเข้าใจง่าย (ส่วนโปรเจกต์ใหญ่ที่ใช้ Framework ค่อยขยับไปใช้ <code class="font-mono">i18next</code>, <code class="font-mono">vue-i18n</code>, <code class="font-mono">next-intl</code> หรือใช้ <code class="font-mono">Intl</code> ที่ติดมากับเบราว์เซอร์ช่วยจัดรูปแบบวันที่/ตัวเลข)
+              </p>
+              <div class="relative">
+                <button type="button" data-copy-target="codeI18nMini"
+                  class="copy-btn absolute right-2.5 top-2.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white transition-colors">
+                  Copy
+                </button>
+                <pre id="codeI18nMini" class="rounded-xl bg-slate-900 text-slate-100 dark:bg-black/50 border border-[var(--border)] p-3.5 pr-16 font-mono text-[11.5px] leading-relaxed overflow-x-auto">// โครงสร้าง i18n พื้นฐานสำหรับหัดทำเอง (ไม่ใช้ Lib)
+const dict = {
+  th: { title: "สวัสดี", desc: "ยินดีต้อนรับ" },
+  en: { title: "Hello", desc: "Welcome" }
+};
+let lang = localStorage.getItem("lang") || "th";
+const t = (key) => dict[lang]?.[key] || key;
+
+function setLang(nextLang) {
+  lang = nextLang;
+  localStorage.setItem("lang", lang);
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+}</pre>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">4.2 ระบบตรวจสอบฟอร์ม (<code class="font-mono text-accent">validation.js</code> + <code class="font-mono text-accent">css/theme.css</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li>ปิดการเตือนมาตรฐานของเบราว์เซอร์ด้วย <code class="font-mono">novalidate</code> แล้วตรวจเองครบทุกช่องรวมถึงหมวดหมู่ (บังคับอย่างน้อย 1 หมวด) และแยกดอกจัน <code class="font-mono">&lt;span class="req-star"&gt;*&lt;/span&gt;</code> ออกไม่ให้หายตอนเปลี่ยนภาษา</li>
+                <li>ใส่คลาส <code class="font-mono">.field-invalid</code> / <code class="font-mono">.tag-group-invalid</code> พร้อมสั่ง <code class="font-mono">void inputEl.offsetWidth;</code> (Trigger Reflow) เพื่อให้แอนิเมชันสั่น <code class="font-mono">fieldShake</code> เล่นซ้ำได้ทุกครั้งที่กดส่งแล้วพลาด และเลื่อนจอไปช่องแรกที่ว่างด้วย <code class="font-mono">scrollIntoView()</code></li>
+                <li>ล้างกรอบแดงทันทีแบบ Real-time เมื่อผู้ใช้เริ่มพิมพ์หรือกดเลือก และจะเปิด <code class="font-mono">#pinModal</code> ต่อเมื่อผ่าน Validate ครบแล้วเท่านั้น</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">4.3 การจัดการรูปภาพ (<code class="font-mono text-accent">Canvas</code>, <code class="font-mono text-accent">pendingTripImageData</code> &amp; Lightbox)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>ย่อรูปก่อนส่ง:</strong> ใช้ <code class="font-mono">FileReader</code> + HTML5 <code class="font-mono">&lt;canvas&gt;</code> ย่อความกว้างไม่เกิน <code class="font-mono">1200px</code> แล้วบีบอัดเป็น JPEG (<code class="font-mono">0.78</code>) เพื่อให้ส่งขึ้น Apps Script ได้ไว</li>
+                <li><strong>ซ่อน Base64 ไว้เบื้องหลัง:</strong> เก็บไว้ในตัวแปร <code class="font-mono">pendingTripImageData</code> แล้วล็อกช่อง URL (<code class="font-mono">disabled</code>) ไว้ไม่ให้ข้อความ Base64 รกช่องกรอก กด <code class="font-mono">✕</code> เพื่อปลดล็อกกลับมาวางลิงก์</li>
+                <li><strong>แก้โหลดรูป Drive ติด 403/ORB:</strong> ใช้ลิงก์ CDN ตรง <code class="font-mono">lh3.googleusercontent.com/d/{ID}=w1600</code> คู่กับ <code class="font-mono">referrerpolicy="no-referrer"</code> และมีฟังก์ชัน <code class="font-mono">getOriginalImageUrl(src)</code> แกะ ID กลับเป็นลิงก์ Google Drive ต้นฉบับใน Lightbox</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">4.4 ระบบตรวจสิทธิ์การเข้าใช้งาน (<code class="font-mono text-accent">js/core/auth.js</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><code class="font-mono">requireAuth()</code> เช็ก Session ใน <code class="font-mono">localStorage</code> ทุกหน้า หากยังไม่ล็อกอินจะดีดไป <code class="font-mono">login.html?next=...</code></li>
+                <li>หน้า <code class="font-mono">login.html</code> ใช้ Google Identity Services ส่ง <code class="font-mono">idToken</code> ไปให้ Apps Script ตรวจเทียบ Whitelist ในชีต <code class="font-mono">Users</code> (<code class="font-mono">action: "verify_google_auth"</code>) พร้อมตรวจ Regex ของ <code class="font-mono">nextUrl</code> กันการ Redirect ไปเว็บภายนอก</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+        <!-- STUDY 5: Features & Data Logic -->
+        <details class="study-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">🧩</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold">หมวดที่ 5: ลอจิกของแต่ละฟีเจอร์ (Features &amp; Data Logic)</h3>
+                <p class="text-[11px] text-[var(--text-muted)]">KPI, Multiple Tags, compareTrips(), escapeHtml(), Feed 2 คอลัมน์ และ Adaptive Photo Grid</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-3 border-t border-[var(--border)] space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">5.1 ระบบแผนที่และไทม์ไลน์ (<code class="font-mono text-accent">js/features/atlas/</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>KPI &amp; ตัวนับวันคบกัน:</strong> คำนวณจำนวนทริปทั้งหมด, จำนวนจังหวัดในไทย (ใช้ <code class="font-mono">Set</code> ตัดซ้ำ), จำนวนประเทศ และทริปล่าสุด พร้อมคำนวณปี/เดือนที่คบกันจาก <code class="font-mono">anniv_date</code> ในชีต <code class="font-mono">Config</code></li>
+                <li><strong>หมวดหมู่แบบเลือกได้หลายอัน (Multiple Tags):</strong> เก็บในคอลัมน์ <code class="font-mono">tag</code> เดิมโดยคั่นด้วยลูกน้ำ (เช่น <code class="font-mono">"ทะเล,คาเฟ่"</code>) แล้วใช้ตัวช่วย <code class="font-mono">parseTags()</code> แตกเป็น Array ทั้งตอนกรอง (<code class="font-mono">includes</code>) และตอนวาดป้าย Badge หลายอันบนการ์ด</li>
+                <li><strong>เรียงลำดับทริป 3 ชั้น (<code class="font-mono">compareTrips</code>):</strong> เทียบ <strong>1)</strong> <code class="font-mono">date</code> → <strong>2)</strong> ถ้าวันเดียวกันเทียบ <code class="font-mono">created_at</code> (แปลงด้วย <code class="font-mono">Date.parse</code> ไม่โชว์บนการ์ด) → <strong>3)</strong> ถ้าข้อมูลเก่ายังไม่มี <code class="font-mono">created_at</code> ให้เทียบ <code class="font-mono">Number(id)</code> แทน (ใช้กฎเดียวกันทั้ง Timeline และ KPI ทริปล่าสุด)</li>
+                <li><strong>ป้องกัน XSS &amp; UX ของ Modal:</strong> ข้อความทุกช่องที่แทรกเข้า <code class="font-mono">innerHTML</code> จะผ่าน <code class="font-mono">escapeHtml()</code> ก่อนเสมอ และทุก Modal (<code class="font-mono">#tripModal</code>, <code class="font-mono">#postModal</code>, <code class="font-mono">#pinModal</code>) ปิดได้ด้วยการคลิกพื้นหลังดำหรือกด <code class="font-mono">Esc</code> (โดยดักไม่ให้ปิด Modal หลักถ้า <code class="font-mono">#pinModal</code> เปิดซ้อนอยู่)</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">5.2 ระบบฟีดรูปภาพ (<code class="font-mono text-accent">js/features/feed/</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>Responsive Stream 2 คอลัมน์:</strong> ใช้ <code class="font-mono">grid-cols-1 lg:grid-cols-2 gap-5 items-start</code> ให้มือถือแสดง 1 คอลัมน์ และจอคอมแสดง 2 คอลัมน์เรียงซ้ายไปขวาโดยไม่ยืดการ์ดใบที่เตี้ยกว่า</li>
+                <li><strong>หัวการ์ดสไตล์ Memory Journal (<code class="font-mono">feed-ui.js</code>):</strong> แยกวันที่เป็นป้ายปฏิทิน (<code class="font-mono">getDateParts</code>), แสดงสถานที่, ปี ค.ศ. และชื่อผู้โพสต์/ผู้แก้ไข (<code class="font-mono">created_by</code> / <code class="font-mono">updated_by</code>) ที่บันทึกจากบัญชี Google Sign-In</li>
+                <li><strong>Adaptive Photo Grid &amp; Multi-Upload (<code class="font-mono">feed-media.js</code>):</strong> ปรับเลย์เอาต์ Grid อัตโนมัติตามจำนวนรูป (1, 2, 3, 4+ ใบ), ย่อขนาดหลายรูปพร้อมกันด้วย Canvas และเปิดดูเต็มจอด้วย Lightbox ที่มีปุ่มเลื่อนซ้าย-ขวา + ปุ่มเปิดรูปต้นฉบับใน Drive</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+        <!-- STUDY 6: Backend (GAS, Sheets & Drive) -->
+        <details class="study-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">☁️</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold">หมวดที่ 6: หลังบ้าน ฐานข้อมูล และความปลอดภัย (Backend: GAS, Sheets &amp; Drive)</h3>
+                <p class="text-[11px] text-[var(--text-muted)]">fetch GET/POST, 302 Redirect, Sheet Schema &amp; Auto-Gen Manager, PIN + Auth และจัดการไฟล์ Drive</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-3 border-t border-[var(--border)] space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">6.1 การเชื่อมต่อ API (<code class="font-mono text-accent">js/core/api.js</code> ↔ <code class="font-mono text-accent">Code.gs</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>ดึงข้อมูล (<code class="font-mono">doGet</code>):</strong> ยิง <code class="font-mono">fetch(url, { cache: "no-store" })</code> (หรือต่อท้าย <code class="font-mono">?resource=posts</code> สำหรับหน้าฟีด)</li>
+                <li><strong>บันทึก/แก้ไข/ลบ (<code class="font-mono">doPost</code>):</strong> ส่งเป็น JSON string ผ่าน <code class="font-mono">headers: { "Content-Type": "text/plain;charset=utf-8" }</code> เพื่อหลีกเลี่ยง CORS Preflight (<code class="font-mono">OPTIONS</code>) ที่ Apps Script ไม่รองรับ</li>
+                <li><strong>สถานะ 302 Found ใน Network (F12):</strong> เป็นพฤติกรรมปกติของ Apps Script ที่ Redirect คำตอบ JSON จาก <code class="font-mono">script.google.com</code> ไปยัง <code class="font-mono">script.googleusercontent.com</code> (ให้ดูผลลัพธ์จริงที่บรรทัดถัดไปสถานะ <code class="font-mono">200</code>)</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">6.2 การแบ่งไฟล์หลังบ้าน &amp; ศูนย์รวมสร้างชีต (Google Sheets)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>โครงสร้าง 3 ไฟล์ <code class="font-mono">.gs</code>:</strong> ใน Apps Script ทุกไฟล์แชร์ฟังก์ชันกันได้หมด จึงให้ <code class="font-mono">Code.gs</code> เป็น Router + ศูนย์รวม Schema (<code class="font-mono">CONFIG_HEADERS</code>, <code class="font-mono">USERS_HEADERS</code>, <code class="font-mono">TRIP_HEADERS</code>, <code class="font-mono">POST_HEADERS</code>) และฟังก์ชันสร้างชีตแบบปลอดภัย (<code class="font-mono">ensureAllSheets()</code>, <code class="font-mono">ensureConfigSheet_</code>, <code class="font-mono">ensureUsersSheet_</code>, <code class="font-mono">ensureTripsSheet_</code>, <code class="font-mono">ensurePostsSheet_</code>) ที่สร้างเฉพาะเมื่อชีตยังไม่มี ไม่ลบข้อมูลเก่า</li>
+                <li><strong>4 แท็บใน Google Sheets:</strong> <code class="font-mono">Config</code> (เก็บ <code class="font-mono">pin</code>, <code class="font-mono">anniv_date</code>), <code class="font-mono">Users</code> (Whitelist อีเมลและชื่อแสดงผล), <code class="font-mono">Trips</code> (13 คอลัมน์ รวม <code class="font-mono">created_at</code>, <code class="font-mono">updated_at</code>, <code class="font-mono">created_by</code>, <code class="font-mono">updated_by</code>) และ <code class="font-mono">Posts</code> (9 คอลัมน์)</li>
+                <li><strong>แปลงวันที่จากชีต:</strong> ใน <code class="font-mono">readAllTrips_</code> ดัก <code class="font-mono">val instanceof Date</code> เพื่อแปลง <code class="font-mono">date</code> เป็น <code class="font-mono">yyyy-MM-dd</code> และแปลง <code class="font-mono">created_at / updated_at</code> เป็น <code class="font-mono">toISOString()</code></li>
+                <li><strong>เลี่ยงลิมิต 50,000 ตัวอักษร/เซลล์:</strong> ไม่เก็บข้อความ Base64 ของรูปลงในเซลล์ชีตโดยตรง แต่เซฟเป็นไฟล์ลง Google Drive แล้วเก็บเฉพาะลิงก์สั้นๆ ลงชีตแทน</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">6.3 ระบบความปลอดภัย 2 ชั้น (Google Auth + PIN)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>ชั้นที่ 1 (สิทธิ์เข้าชม):</strong> ยืนยัน <code class="font-mono">idToken</code> ของ Google ฝั่ง Server เทียบกับแท็บ <code class="font-mono">Users</code></li>
+                <li><strong>ชั้นที่ 2 (สิทธิ์แก้ไขข้อมูล):</strong> ทุกคำสั่งสร้าง/แก้ไข/ลบ ต้องส่งรหัส PIN จาก <code class="font-mono">#pinModal</code> ไปเทียบกับแถว <code class="font-mono">pin</code> ในแท็บ <code class="font-mono">Config</code> ฝั่ง Server โดยไม่เก็บรหัสจริงหรือคำใบ้ไว้ในไฟล์หน้าเว็บเลย</li>
+              </ul>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">6.4 การจัดการไฟล์รูปบน Google Drive (<code class="font-mono text-accent">GYWebsite/</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>แยกสิทธิ์ชัดเจน:</strong> โฟลเดอร์ฐานข้อมูล (<code class="font-mono">01_Database/</code>) และซอร์สโค้ด (<code class="font-mono">03_SourceCode/</code>) เป็น <em>Restricted</em> ส่วนเฉพาะไฟล์รูปใน <code class="font-mono">02_Media/Trip/</code> และ <code class="font-mono">02_Media/Post/</code> ตั้งสิทธิ์ <em>Anyone with link (View)</em></li>
+                <li><strong>อัปโหลดและเก็บกวาดไฟล์ขยะ:</strong> ฟังก์ชัน <code class="font-mono">getOrCreateDriveSubFolder_</code> สร้างโฟลเดอร์ย่อยอัตโนมัติ, แปลง Base64 เป็น Blob เซฟลง Drive แล้วคืนลิงก์ <code class="font-mono">lh3.googleusercontent.com/d/{ID}=w1600</code> และเมื่อมีการเปลี่ยนรูปหรือลบรายการจะเรียก <code class="font-mono">trashDriveFileByUrl_()</code> ย้ายรูปเก่าลงถังขยะให้อัตโนมัติ</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+        <!-- STUDY 7: PWA & Deployment -->
+        <details class="study-card bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
+          <summary class="px-5 py-4 flex items-center justify-between gap-3 hover:bg-subtle/40 transition-colors">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base">📱</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-bold">หมวดที่ 7: การทำเป็นแอปและการขึ้นระบบจริง (PWA &amp; Deployment)</h3>
+                <p class="text-[11px] text-[var(--text-muted)]">manifest.json, Service Worker (sw.js) 4 กลยุทธ์แคช, GitHub Pages และขั้นตอน Deploy Apps Script</p>
+              </div>
+            </div>
+            <svg class="chevron w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-5 pb-5 pt-3 border-t border-[var(--border)] space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">7.1 องค์ประกอบของ PWA (<code class="font-mono text-accent">manifest.json</code> &amp; <code class="font-mono text-accent">sw.js</code>)</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong><code class="font-mono">manifest.json</code>:</strong> ตั้งค่า <code class="font-mono">display: "standalone"</code> (เปิดเต็มจอเหมือนแอปไม่มีแถบ URL), ไอคอน <code class="font-mono">192/512</code> (Android) คู่กับ <code class="font-mono">apple-touch-icon</code> ขนาด <code class="font-mono">180x180</code> (iOS)</li>
+                <li><strong>ทำไมต้องใช้ Relative Path (<code class="font-mono">./</code>):</strong> เว็บโฮสต์บน GitHub Pages ซึ่งมักอยู่ใต้โฟลเดอร์ย่อย (<code class="font-mono">/gy-miles-and-memories/</code>) การใช้ <code class="font-mono">./index.html</code> และ <code class="font-mono">./sw.js</code> แทน <code class="font-mono">/</code> ทำให้หาไฟล์เจอถูกต้องไม่ติด 404</li>
+                <li><strong>กลยุทธ์การแคช 4 เลนใน <code class="font-mono">sw.js</code></strong> (คำตอบว่าอัปเดตไฟล์ชื่อเดิมแล้วตอน Offline จะเปลี่ยนไหม):</li>
+              </ul>
+            </div>
+
+            <div class="overflow-x-auto border border-[var(--border)] rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-subtle text-[var(--text-secondary)]">
+                  <tr>
+                    <th class="px-3.5 py-2.5 border-b border-[var(--border)]">กลุ่มไฟล์</th>
+                    <th class="px-3.5 py-2.5 border-b border-[var(--border)]">กลยุทธ์ใน <code class="font-mono">sw.js</code></th>
+                    <th class="px-3.5 py-2.5 border-b border-[var(--border)]">เปิดตอนมีเน็ต 1 รอบ แล้วค่อยออฟไลน์</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)]">
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-semibold text-[var(--text-primary)]">หน้าเว็บ &amp; โค้ดแอป (<code class="font-mono">*.html</code>, <code class="font-mono">css/</code>, <code class="font-mono">js/</code>)</td>
+                    <td class="px-3.5 py-2.5 font-mono text-accent whitespace-nowrap">Network-First</td>
+                    <td class="px-3.5 py-2.5"><strong>ได้ของใหม่</strong> (ดึงจากเน็ตมาก่อนแล้วเขียนทับสำเนาในแคชอัตโนมัติ)</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-semibold text-[var(--text-primary)]">ไฟล์ใน <code class="font-mono">vendor/</code> (D3, แผนที่, ฟอนต์)</td>
+                    <td class="px-3.5 py-2.5 font-mono text-accent whitespace-nowrap">Cache-First</td>
+                    <td class="px-3.5 py-2.5"><strong>ไม่เปลี่ยน</strong> (หยิบจากแคชทันที ถ้าแก้ไฟล์ต้องอัปเลขเวอร์ชันแคชใน <code class="font-mono">sw.js</code>)</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-semibold text-[var(--text-primary)]">Tailwind CDN</td>
+                    <td class="px-3.5 py-2.5 font-mono text-accent whitespace-nowrap">Stale-While-Revalidate</td>
+                    <td class="px-3.5 py-2.5"><strong>รอบแรกได้ของเดิม รอบที่ 2 ได้ของใหม่</strong> (แอบโหลดอัปเดตเบื้องหลัง)</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-semibold text-[var(--text-primary)]">Google Sheet API &amp; รูป Google Drive</td>
+                    <td class="px-3.5 py-2.5 font-mono text-rose-500 whitespace-nowrap">ไม่แคช</td>
+                    <td class="px-3.5 py-2.5">ปล่อยออกเน็ตสดตลอด ตามแนวคิด Strict Cloud-Only กันข้อมูลทริปค้าง</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="space-y-1.5">
+              <h4 class="font-bold text-[var(--text-primary)]">7.2 การ Deploy และเช็กลิสต์การดูแลระบบ</h4>
+              <ul class="list-disc list-inside space-y-1">
+                <li><strong>อัปเดต Apps Script ทุกครั้งที่แก้ <code class="font-mono">.gs</code>:</strong> กด <strong>Save (Ctrl + S) → Deploy → Manage deployments → รูปดินสอ (Edit) → New version → Deploy</strong> (ได้ URL เดิม ไม่ต้องแก้ <code class="font-mono">config.js</code> ใหม่)</li>
+                <li><strong>ข้อควรระวังเรื่องสร้างชีต:</strong> ใช้ <code class="font-mono">ensureAllSheets()</code> ที่ปลอดภัย (ไม่ทับข้อมูลเดิม) และห้ามรัน <code class="font-mono">setupInitialSheets()</code> กับชีตที่มีข้อมูลจริงแล้ว</li>
+                <li><strong>หลังอัปเดตไฟล์ฝั่งหน้าเว็บ:</strong> กด <code class="font-mono">Ctrl + Shift + R</code> (Hard Refresh) เพื่อล้างแคชเบราว์เซอร์และให้ Service Worker อัปเดตไฟล์ล่าสุด</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+      </div>
+    </section>
   </main>
 
   <script type="module">
@@ -583,7 +1033,7 @@ anniv_date | 2019-01-05</pre>
       return val && val !== key ? val : fallback;
     };
 
-    // Expand / Collapse all Dev accordions
+    // Expand / Collapse all Dev accordions (Section 2)
     const devCards = () => Array.from(document.querySelectorAll("details.dev-card"));
     const toggleAllBtn = document.getElementById("btnToggleAllDev");
     const toggleAllLabel = toggleAllBtn?.querySelector("span");
@@ -607,7 +1057,29 @@ anniv_date | 2019-01-05</pre>
     devCards().forEach((card) => card.addEventListener("toggle", syncToggleAllLabel));
     syncToggleAllLabel();
 
-    // Copy buttons inside Dev code blocks
+    // Expand / Collapse all Code Study accordions (Section 3 — ภาษาไทย)
+    const studyCards = () => Array.from(document.querySelectorAll("details.study-card"));
+    const toggleAllStudyBtn = document.getElementById("btnToggleAllStudy");
+    const toggleAllStudyLabel = toggleAllStudyBtn?.querySelector("span");
+
+    const syncToggleAllStudyLabel = () => {
+      if (!toggleAllStudyLabel) return;
+      const allOpen = studyCards().every((card) => card.open);
+      toggleAllStudyLabel.textContent = allOpen ? "พับเก็บทั้งหมด" : "ขยายทั้งหมด";
+    };
+
+    if (toggleAllStudyBtn) {
+      toggleAllStudyBtn.addEventListener("click", () => {
+        const cards = studyCards();
+        const shouldOpen = !cards.every((card) => card.open);
+        cards.forEach((card) => { card.open = shouldOpen; });
+        syncToggleAllStudyLabel();
+      });
+    }
+    studyCards().forEach((card) => card.addEventListener("toggle", syncToggleAllStudyLabel));
+    syncToggleAllStudyLabel();
+
+    // Copy buttons inside Dev & Code Study code blocks
     document.querySelectorAll(".copy-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const target = document.getElementById(btn.dataset.copyTarget);
