@@ -509,3 +509,454 @@ html[data-theme="dark"] .login-glass-card {
     0 24px 60px rgba(0, 0, 0, 0.48),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
+
+/* ============================================================================
+   Travel Replay — Full-Screen Minimal Luxury Overlay (Step 2)
+   ============================================================================ */
+
+/* ฉากหลังเบลอสีดำรอบกรอบแนวตั้ง (บน PC จะเห็นเหมือน IG Story / TikTok) */
+.replay-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 5, 10, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  animation: replayFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.replay-overlay.hidden {
+  display: none;
+}
+
+/* กรอบแสดงผลหลัก: เต็มจอบน Mobile, แนวตั้งกลางจอบน PC/Tablet */
+.replay-frame {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(
+    circle at 50% 24%,
+    var(--bg-surface) 0%,
+    var(--map-bg) 58%,
+    var(--bg-page) 100%
+  );
+  animation: replayFrameIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .replay-frame {
+    width: min(430px, 92vw);
+    height: min(820px, 92dvh);
+    border-radius: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 32px 90px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  }
+}
+
+/* ระยะเผื่อรอยบากจอและ Home Bar บนมือถือ (ให้แผนที่ชิดขอบได้เต็มตา) */
+.replay-safe-top {
+  padding-top: max(14px, env(safe-area-inset-top));
+}
+
+.replay-safe-bottom {
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+/* Glassmorphism Panel/Card รองรับทั้ง Light (ฟ้า) และ Dark (ชมพู/Plum) */
+.replay-glass {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="dark"] .replay-glass {
+  background: rgba(22, 16, 26, 0.84);
+  border: 1px solid rgba(244, 114, 182, 0.18);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* ขอบจังหวัดคงความคมบางเท่าเดิมเสมอแม้ Follow Camera จะซูมลึก (non-scaling-stroke) */
+.replay-prov {
+  fill: var(--map-empty);
+  stroke: var(--bg-surface);
+  stroke-width: 0.65px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition: fill 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.35s ease;
+}
+
+.replay-prov.is-visited {
+  stroke: var(--border);
+  stroke-width: 0.85px;
+}
+
+.replay-prov.is-active {
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  filter: drop-shadow(0 0 6px var(--accent));
+}
+
+/* เส้นทางโค้ง (Arc Route) */
+.replay-arc-trail {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.35px;
+  stroke-opacity: 0.34;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.replay-arc-glow {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5.5px;
+  stroke-opacity: 0.24;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  filter: blur(2.5px);
+}
+
+.replay-arc-active {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.25px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* วงคลื่น Pulse ที่หมุดจังหวัดปัจจุบัน */
+.replay-pulse-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6px;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: replayPulse 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.replay-pin-halo {
+  fill: var(--accent);
+  opacity: 0.24;
+}
+
+.replay-pin-core {
+  fill: var(--accent);
+  stroke: var(--bg-surface);
+  stroke-width: 1.6px;
+}
+
+.replay-pin-visited {
+  fill: var(--bg-surface);
+  stroke: var(--accent);
+  stroke-width: 1.4px;
+}
+
+/* การ์ดความทรงจำเฟดเข้า–ออกอย่างนุ่มนวล */
+.replay-card-enter {
+  animation: replayCardIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.replay-card-exit {
+  animation: replayCardOut 0.2s ease both;
+}
+
+/* แถบเลื่อนเวลา (Scrubber) แบบมินิมอล */
+input[type="range"].replay-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--replay-pct, 0%),
+    var(--border) var(--replay-pct, 0%),
+    var(--border) 100%
+  );
+}
+
+input[type="range"].replay-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].replay-scrubber::-webkit-slider-thumb:active {
+  transform: scale(1.22);
+}
+
+input[type="range"].replay-scrubber::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+/* Keyframes */
+@keyframes replayFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes replayFrameIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes replayCardIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes replayCardOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-6px) scale(0.99); }
+}
+
+@keyframes replayPulse {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(2.9); opacity: 0; }
+}
+
+/* ============================================================================
+   Yaris Ativ Idle Animations (ขยับเบาๆ ตอนย้ายจังหวัดใหม่ / ขับวนตอนอยู่จังหวัดเดิมซ้ำ)
+   ============================================================================ */
+.replay-car-idle {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.replay-car-wiggle {
+  animation: replayCarIdle 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.replay-car-orbit {
+  animation: replayCarOrbit 3.4s linear infinite;
+}
+
+.replay-car-headlights {
+  animation: replayHeadlightBlink 1.8s ease-in-out infinite;
+}
+
+.replay-car-beam {
+  animation: replayBeamPulse 1.8s ease-in-out infinite;
+}
+
+.replay-car-exhaust {
+  fill: var(--bg-surface);
+  stroke: var(--accent);
+  stroke-width: 0.7px;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: replayExhaustPuff 1.6s ease-out infinite;
+}
+
+.replay-car-exhaust.is-delay {
+  animation-delay: 0.8s;
+}
+
+/* ตอนพึ่งย้ายเข้าจังหวัดใหม่: ขยับหน้า-หลัง + โยกนิดๆ + เด้งนุ่มๆ */
+@keyframes replayCarIdle {
+  0%   { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+  22%  { transform: translate(3.5px, -1.2px) rotate(-4deg) scale(1.035); }
+  48%  { transform: translate(0.8px, 1px) rotate(2.5deg) scale(0.99); }
+  74%  { transform: translate(-2.6px, -0.8px) rotate(-3deg) scale(1.025); }
+  100% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+}
+
+/* ตอนอยู่จังหวัดเดิมซ้ำ: ขับวนเป็นวงกลมจิ๋วรอบหมุด */
+@keyframes replayCarOrbit {
+  from { transform: rotate(0deg) translateY(-9px); }
+  to   { transform: rotate(360deg) translateY(-9px); }
+}
+
+@keyframes replayHeadlightBlink {
+  0%, 100% { opacity: 0.95; filter: drop-shadow(0 0 1.5px rgba(254, 249, 195, 0.55)); }
+  50%      { opacity: 0.55; filter: none; }
+}
+
+@keyframes replayBeamPulse {
+  0%, 100% { opacity: 0.18; }
+  50%      { opacity: 0.05; }
+}
+
+@keyframes replayExhaustPuff {
+  0%   { opacity: 0; transform: translate(0, 0) scale(0.45); }
+  22%  { opacity: 0.55; }
+  100% { opacity: 0; transform: translate(-9px, 1.5px) scale(1.55); }
+}
+
+/* เคารพการตั้งค่าลดแอนิเมชันของเครื่องผู้ใช้ */
+@media (prefers-reduced-motion: reduce) {
+  .replay-pulse-ring,
+  .replay-car-wiggle,
+  .replay-car-orbit,
+  .replay-car-headlights,
+  .replay-car-beam {
+    animation: none;
+  }
+  .replay-pulse-ring {
+    opacity: 0.45;
+  }
+  .replay-car-exhaust {
+    display: none;
+  }
+  .replay-card-enter,
+  .replay-frame,
+  .replay-overlay {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   Floating Replay Button — Rotating Glow Border (Light / Dark)
+   ============================================================================ */
+.btn-replay-glow {
+  --replay-glow-track: rgba(14, 165, 233, 0.22);
+  --replay-glow-bg: #ffffff;
+  --replay-glow-shadow:
+    0 6px 18px -4px rgba(14, 165, 233, 0.30),
+    0 2px 8px -2px rgba(244, 63, 94, 0.14);
+  --replay-glow-shadow-hover:
+    0 10px 24px -4px rgba(14, 165, 233, 0.42),
+    0 4px 12px -2px rgba(244, 63, 94, 0.22);
+  --replay-glow-gradient: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 195deg,
+    #0ea5e9 260deg,
+    #38bdf8 298deg,
+    #97cae2 335deg,
+    transparent 360deg
+  );
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5px; /* ความหนาของเส้นขอบแสง */
+  border: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--replay-glow-track);
+  box-shadow: var(--replay-glow-shadow);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+html[data-theme="dark"] .btn-replay-glow {
+  --replay-glow-track: rgba(244, 114, 182, 0.24);
+  --replay-glow-bg: #1b1320;
+  --replay-glow-shadow:
+    0 6px 20px -4px rgba(244, 114, 182, 0.34),
+    0 0 12px rgba(236, 72, 153, 0.18);
+  --replay-glow-shadow-hover:
+    0 10px 26px -4px rgba(244, 114, 182, 0.48),
+    0 0 16px rgba(251, 113, 133, 0.26);
+  --replay-glow-gradient: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 195deg,
+    #ec4899 260deg,
+    #f472b6 298deg,
+    #fbcfe8 330deg,
+    #fb7185 348deg,
+    transparent 360deg
+  );
+}
+
+/* เส้นแสงหมุนวนรอบขอบปุ่ม */
+.btn-replay-glow::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200%;
+  min-width: 180px;
+  aspect-ratio: 1 / 1;
+  background: var(--replay-glow-gradient);
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: replayBorderSpin 3.6s linear infinite;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* พื้นด้านในปุ่ม (ตัดขอบแสงให้คม 1.5px) */
+.btn-replay-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  background: var(--replay-glow-bg);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.btn-replay-glow .replay-play-icon {
+  color: var(--accent);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-replay-glow:hover {
+  transform: translateY(-1.5px);
+  box-shadow: var(--replay-glow-shadow-hover);
+}
+
+.btn-replay-glow:hover::before {
+  animation-duration: 2s; /* เมาส์ชี้แล้วแสงหมุนไวขึ้นนิดๆ */
+}
+
+.btn-replay-glow:hover .replay-play-icon {
+  transform: translateX(1px) scale(1.12);
+}
+
+.btn-replay-glow:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.btn-replay-glow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@keyframes replayBorderSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* เคารพการตั้งค่าลดแอนิเมชันของเครื่องผู้ใช้ (ยังเห็นขอบไล่สีแบบนิ่ง) */
+@media (prefers-reduced-motion: reduce) {
+  .btn-replay-glow::before {
+    animation: none;
+  }
+}

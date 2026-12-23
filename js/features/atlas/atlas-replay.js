@@ -1,0 +1,1397 @@
+// ============================================================================
+// Travel Replay Overlay (js/features/atlas/atlas-replay.js)
+// Full-Screen Minimal Luxury Replay for Thailand Map (Follow Camera + Arc Route)
+// ============================================================================
+
+import { DROPDOWN_CONFIG } from "../../core/config.js";
+import { t, getLang, getProvinceLabel, getCategoryLabel } from "../../core/i18n.js";
+import { openImageLightbox, showToast } from "../../core/layout.js";
+import { loadThaiGeoData, matchThaiProvinceName, getHeatColor } from "./atlas-maps.js";
+import { escapeHtml, formatDisplayDate } from "./atlas-ui.js";
+
+const SPEED_OPTIONS = [1, 1.5, 2];
+
+const state = {
+  isOpen: false,
+  mode: "setup", // "setup" | "playing" | "paused" | "finale"
+  allTrips: [],
+  thaiTripsAll: [],
+  filteredTrips: [],
+  startDate: "",
+  endDate: "",
+  currentIndex: -1,
+  speedIdx: 0,
+  lastHeadingDeg: 0,
+  lastIdleMode: "wiggle", // "wiggle" | "orbit"
+  runToken: 0,
+  timerId: null,
+  cardSwapTimerId: null,
+  rafId: null,
+  previousBodyOverflow: "",
+  normalizeProvince: (s) => (s || "").trim(),
+
+  // Map / D3 geometry cache
+  geoData: null,
+  width: 0,
+  height: 0,
+  anchorX: 0,
+  anchorY: 0,
+  projection: null,
+  pathGen: null,
+  provFeatures: new Map(), // provKey -> feature
+  provCentroids: new Map(), // provKey -> [x, y]
+  provBounds: new Map(), // provKey -> [[x0, y0], [x1, y1]]
+  overviewView: [0, 0, 1],
+  currentView: [0, 0, 1],
+
+  // D3 selections
+  svg: null,
+  mapLayer: null,
+  provLayer: null,
+  arcTrailLayer: null,
+  arcActiveLayer: null,
+  pinVisitedLayer: null,
+  pinActiveLayer: null,
+  labelLayer: null,
+
+  // Elements
+  overlayEl: null,
+  frameEl: null,
+  stageEl: null,
+  setupPanelEl: null,
+  cardSlotEl: null,
+  controlBarEl: null,
+  topDateBtnEl: null,
+  speedBtnEl: null,
+  playPauseBtnEl: null,
+  scrubberEl: null,
+  counterEl: null,
+  escBound: false,
+  resizeBound: false
+};
+
+// ============================================================================
+// Helpers: i18n fallback, dates, sorting, safety
+// ============================================================================
+function rt(key, thText, enText, ...args) {
+  try {
+    const val = t(key, ...args);
+    if (val && val !== key) return val;
+  } catch (e) {}
+  return getLang() === "en" ? enText : thText;
+}
+
+function getTodayLocalISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseTags(tagVal) {
+  return String(tagVal || "").split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function getPrimaryCategoryIcon(tagVal) {
+  const firstTag = parseTags(tagVal)[0];
+  if (!firstTag) return "🗺️";
+  const found = (DROPDOWN_CONFIG.categories || []).find(
+    c => c.value === firstTag || c.th === firstTag || c.en === firstTag
+  );
+  return found?.icon || "📍";
+}
+
+function isSafeImageUrl(url) {
+  const s = String(url || "").trim();
+  return /^(https?:\/\/|data:image\/)/i.test(s);
+}
+
+function toTimestamp(val) {
+  if (!val) return 0;
+  const ms = Date.parse(val);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function compareTripsAsc(a, b) {
+  const dateCmp = String(a.date || "").localeCompare(String(b.date || ""));
+  if (dateCmp !== 0) return dateCmp;
+
+  const createdCmp = toTimestamp(a.created_at) - toTimestamp(b.created_at);
+  if (createdCmp !== 0) return createdCmp;
+
+  const updatedCmp = toTimestamp(a.updated_at) - toTimestamp(b.updated_at);
+  if (updatedCmp !== 0) return updatedCmp;
+
+  return (Number(a.id) || 0) - (Number(b.id) || 0);
+}
+
+function isThaiTrip(tr) {
+  return ["ไทย", "ประเทศไทย"].includes((tr.country || "ไทย").trim());
+}
+
+function getShortYearRange(startIso, endIso) {
+  const sY = startIso ? startIso.slice(0, 4) : "";
+  const eY = endIso ? endIso.slice(0, 4) : "";
+  if (!sY && !eY) return "";
+  return sY === eY ? sY : `${sY} – ${eY}`;
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getSpeed() {
+  return SPEED_OPTIONS[state.speedIdx] || 1;
+}
+
+// ============================================================================
+// Cancel & Cleanup Timers
+// ============================================================================
+function cancelPlaybackTimers() {
+  state.runToken += 1;
+  if (state.timerId) {
+    clearTimeout(state.timerId);
+    state.timerId = null;
+  }
+  if (state.cardSwapTimerId) {
+    clearTimeout(state.cardSwapTimerId);
+    state.cardSwapTimerId = null;
+  }
+  if (state.rafId) {
+    cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+  }
+  if (state.svg) {
+    state.svg.interrupt();
+  }
+  if (state.arcActiveLayer) {
+    state.arcActiveLayer.selectAll("*").interrupt();
+  }
+}
+
+// ============================================================================
+// Overlay DOM Injection
+// ============================================================================
+function ensureOverlayDom() {
+  if (state.overlayEl) return;
+
+  const el = document.createElement("div");
+  el.id = "travelReplayOverlay";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-label", "Travel Replay");
+  el.className = "replay-overlay hidden";
+
+  el.innerHTML = `
+    <div id="replayFrame" class="replay-frame">
+      <!-- Map Stage (Edge-to-edge background canvas) -->
+      <div id="replayStage" class="absolute inset-0 overflow-hidden select-none touch-none">
+        <svg id="replayMapSvg" class="w-full h-full block"></svg>
+      </div>
+
+      <!-- Subtle Top / Bottom Vignettes for Contrast -->
+      <div class="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[var(--bg-page)]/85 via-[var(--bg-page)]/35 to-transparent z-[2]"></div>
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[var(--bg-page)]/92 via-[var(--bg-page)]/50 to-transparent z-[2]"></div>
+
+      <!-- Top Floating Bar -->
+      <div class="relative z-10 px-4 replay-safe-top flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="replayTopDateBtn" type="button"
+            class="replay-glass hidden items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer truncate max-w-[190px]">
+            <span class="w-1.5 h-1.5 rounded-full bg-accent shrink-0"></span>
+            <span id="replayTopDateLabel" class="font-num truncate"></span>
+            <span class="text-[10px] text-[var(--text-muted)] shrink-0">✎</span>
+          </button>
+          <span id="replayTopBrand" class="text-[11px] font-bold tracking-[0.16em] uppercase text-[var(--text-secondary)]">
+            GY • Replay
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="replaySpeedBtn" type="button"
+            class="replay-glass hidden h-8 px-2.5 rounded-full text-[11px] font-num font-bold text-[var(--text-primary)] hover:text-accent cursor-pointer">
+            1x
+          </button>
+          <button id="replayCloseBtn" type="button" aria-label="Close Replay"
+            class="replay-glass w-8 h-8 rounded-full flex items-center justify-center text-sm text-[var(--text-primary)] hover:text-accent cursor-pointer">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Center Setup Panel (Date Range Picker Before Playback) -->
+      <div id="replaySetupWrap" class="relative z-20 flex-1 flex items-center justify-center px-5">
+        <div class="replay-glass w-full rounded-3xl p-5 space-y-4">
+          <div class="text-center space-y-1">
+            <p class="text-[10px] font-bold tracking-[0.22em] uppercase text-accent">
+              ${escapeHtml(rt("replayEyebrow", "TRAVEL REPLAY", "TRAVEL REPLAY"))}
+            </p>
+            <h2 id="replaySetupTitle" class="text-lg font-bold tracking-tight text-[var(--text-primary)]"></h2>
+            <p id="replaySetupSub" class="text-xs text-[var(--text-muted)]"></p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label id="replayStartLabel" for="replayStartDate"
+                class="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1"></label>
+              <input id="replayStartDate" type="date"
+                class="w-full h-10 px-2.5 rounded-xl bg-surface/90 border border-[var(--border)] text-[var(--text-primary)] text-xs font-num [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+            </div>
+            <div>
+              <label id="replayEndLabel" for="replayEndDate"
+                class="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1"></label>
+              <input id="replayEndDate" type="date"
+                class="w-full h-10 px-2.5 rounded-xl bg-surface/90 border border-[var(--border)] text-[var(--text-primary)] text-xs font-num [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+            </div>
+          </div>
+
+          <div id="replayPresets" class="flex flex-wrap justify-center gap-1.5"></div>
+
+          <div class="text-center py-2 px-3 rounded-xl bg-accentSoft/70 border border-[var(--accent)]/15">
+            <p id="replayMatchSummary" class="text-xs font-semibold text-accent"></p>
+            <p id="replayValidationMsg" class="hidden text-[11px] font-medium text-rose-500 mt-0.5"></p>
+          </div>
+
+          <button id="replayStartBtn" type="button"
+            class="btn-lift w-full h-11 rounded-full bg-accent text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm disabled:opacity-45 disabled:pointer-events-none cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
+            </svg>
+            <span id="replayStartBtnText"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Playback Area (Memory Card + Controls) -->
+      <div class="relative z-10 mt-auto px-4 replay-safe-bottom space-y-3 pointer-events-none">
+        <div id="replayCardSlot" class="pointer-events-auto"></div>
+
+        <div id="replayControlBar" class="hidden pointer-events-auto replay-glass rounded-full px-3 py-2 flex items-center gap-3">
+          <button id="replayPlayPauseBtn" type="button" aria-label="Play / Pause"
+            class="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center shrink-0 hover:opacity-90 active:scale-95 transition cursor-pointer">
+          </button>
+          <input id="replayScrubber" type="range" min="0" max="0" value="0" aria-label="Trip timeline scrubber"
+            class="replay-scrubber flex-1 min-w-0" />
+          <span id="replayCounter" class="text-[11px] font-num font-semibold text-[var(--text-secondary)] shrink-0 min-w-[44px] text-right">
+            0 / 0
+          </span>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(el);
+
+  state.overlayEl = el;
+  state.frameEl = el.querySelector("#replayFrame");
+  state.stageEl = el.querySelector("#replayStage");
+  state.setupPanelEl = el.querySelector("#replaySetupWrap");
+  state.cardSlotEl = el.querySelector("#replayCardSlot");
+  state.controlBarEl = el.querySelector("#replayControlBar");
+  state.topDateBtnEl = el.querySelector("#replayTopDateBtn");
+  state.speedBtnEl = el.querySelector("#replaySpeedBtn");
+  state.playPauseBtnEl = el.querySelector("#replayPlayPauseBtn");
+  state.scrubberEl = el.querySelector("#replayScrubber");
+  state.counterEl = el.querySelector("#replayCounter");
+
+  // Bind UI controls
+  el.querySelector("#replayCloseBtn").onclick = closeTravelReplay;
+
+  // Click black backdrop on PC:
+  // - Setup mode: close
+  // - Playing/Paused mode: toggle Play/Pause (avoid accidental exit!)
+  el.onclick = (e) => {
+    if (e.target !== el) return;
+    if (state.mode === "setup") {
+      closeTravelReplay();
+    } else if (state.mode === "playing" || state.mode === "paused") {
+      togglePlayPause();
+    }
+  };
+
+  state.topDateBtnEl.onclick = () => showSetupPanel();
+
+  state.speedBtnEl.onclick = () => {
+    state.speedIdx = (state.speedIdx + 1) % SPEED_OPTIONS.length;
+    state.speedBtnEl.textContent = `${getSpeed()}x`;
+  };
+
+  state.playPauseBtnEl.onclick = togglePlayPause;
+
+  el.querySelector("#replayStartDate").addEventListener("change", (e) => {
+    state.startDate = e.target.value;
+    updateSetupPreview();
+  });
+
+  el.querySelector("#replayEndDate").addEventListener("change", (e) => {
+    state.endDate = e.target.value;
+    updateSetupPreview();
+  });
+
+  el.querySelector("#replayStartBtn").onclick = startReplayPlayback;
+
+  state.scrubberEl.addEventListener("input", (e) => {
+    const idx = parseInt(e.target.value, 10);
+    if (Number.isNaN(idx) || !state.filteredTrips.length) return;
+    jumpToStep(idx, true);
+  });
+
+  if (!state.escBound) {
+    state.escBound = true;
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !state.isOpen) return;
+      const lb = document.getElementById("globalImageLightbox");
+      if (lb && !lb.classList.contains("hidden")) return;
+      closeTravelReplay();
+    });
+  }
+
+  if (!state.resizeBound) {
+    state.resizeBound = true;
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (!state.isOpen) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!state.isOpen || !state.geoData) return;
+        buildMapGeometry();
+        if (state.mode === "setup") {
+          setCameraInstant(state.overviewView);
+        } else if (state.mode === "finale") {
+          drawSnapshotUpTo(state.filteredTrips.length - 1);
+          setCameraInstant(state.overviewView);
+        } else if (state.currentIndex >= 0) {
+          const counts = computeProvCountsUpTo(state.currentIndex);
+          const prov = getTripProv(state.filteredTrips[state.currentIndex]);
+          state.lastHeadingDeg = getHeadingForTripIndex(state.currentIndex);
+          drawSnapshotUpTo(state.currentIndex);
+          setCameraInstant(getProvinceCameraView(prov, prov ? counts[prov] : 1));
+        }
+      }, 160);
+    });
+  }
+}
+
+// ============================================================================
+// Setup Panel & Localized Text
+// ============================================================================
+function syncStaticCopy() {
+  const el = state.overlayEl;
+  if (!el) return;
+  el.querySelector("#replaySetupTitle").textContent = rt("replayTitle", "เลือกช่วงความทรงจำ", "Choose Your Journey");
+  el.querySelector("#replaySetupSub").textContent = rt(
+    "replaySubtitle",
+    "แผนที่ประเทศไทย • กล้องจะค่อยๆ ซูมตามเส้นทาง",
+    "Thailand map • Smooth follow camera along the route"
+  );
+  el.querySelector("#replayStartLabel").textContent = rt("replayStartDate", "ตั้งแต่วันที่", "From");
+  el.querySelector("#replayEndLabel").textContent = rt("replayEndDate", "ถึงวันที่", "To");
+  el.querySelector("#replayStartBtnText").textContent = rt("replayStartBtn", "เริ่มเล่นความทรงจำ", "Play Replay");
+  state.speedBtnEl.textContent = `${getSpeed()}x`;
+}
+
+function renderPresetChips() {
+  const container = state.overlayEl.querySelector("#replayPresets");
+  const todayIso = getTodayLocalISO();
+  const currentYear = new Date().getFullYear();
+  const earliestDate = state.thaiTripsAll[0]?.date || todayIso;
+
+  const yearSet = [...new Set(state.thaiTripsAll.map(tr => String(tr.date || "").slice(0, 4)).filter(y => /^\d{4}$/.test(y)))];
+  const presets = [
+    { label: rt("replayPresetAll", "ทั้งหมด", "All Time"), start: earliestDate, end: todayIso },
+    { label: rt("replayPresetThisYear", "ปีนี้", "This Year"), start: `${currentYear}-01-01`, end: todayIso }
+  ];
+
+  const lastYearStr = String(currentYear - 1);
+  if (yearSet.includes(lastYearStr)) {
+    presets.push({
+      label: rt("replayPresetLastYear", "ปีที่แล้ว", "Last Year"),
+      start: `${lastYearStr}-01-01`,
+      end: `${lastYearStr}-12-31`
+    });
+  }
+
+  // Add up to 2 extra notable years with trips (newest first, excluding current & last year)
+  yearSet
+    .filter(y => y !== String(currentYear) && y !== lastYearStr)
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, 2)
+    .forEach(y => {
+      presets.push({ label: y, start: `${y}-01-01`, end: `${y}-12-31` });
+    });
+
+  container.innerHTML = presets.map(p => {
+    const active = state.startDate === p.start && state.endDate === p.end;
+    const cls = active
+      ? "bg-accent text-white border-accent"
+      : "bg-surface/70 text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--accent)] hover:text-accent";
+    return `<button type="button" data-pstart="${p.start}" data-pend="${p.end}"
+      class="px-3 py-1 rounded-full border text-[11px] font-semibold transition cursor-pointer ${cls}">
+      ${escapeHtml(p.label)}
+    </button>`;
+  }).join("");
+
+  container.querySelectorAll("button").forEach(btn => {
+    btn.onclick = () => {
+      state.startDate = btn.dataset.pstart;
+      state.endDate = btn.dataset.pend;
+      state.overlayEl.querySelector("#replayStartDate").value = state.startDate;
+      state.overlayEl.querySelector("#replayEndDate").value = state.endDate;
+      updateSetupPreview();
+    };
+  });
+}
+
+function getTripsInRange(startIso, endIso) {
+  return state.thaiTripsAll.filter(tr => {
+    if (!tr.date) return false;
+    if (startIso && tr.date < startIso) return false;
+    if (endIso && tr.date > endIso) return false;
+    return true;
+  });
+}
+
+function getTripProv(tr) {
+  return state.normalizeProvince(tr?.province || "");
+}
+
+function updateSetupPreview() {
+  renderPresetChips();
+  const summaryEl = state.overlayEl.querySelector("#replayMatchSummary");
+  const errEl = state.overlayEl.querySelector("#replayValidationMsg");
+  const startBtn = state.overlayEl.querySelector("#replayStartBtn");
+
+  if (!state.startDate || !state.endDate || state.startDate > state.endDate) {
+    summaryEl.textContent = rt("replayInvalidRange", "กรุณาเลือกช่วงวันที่ให้ถูกต้อง", "Please select a valid date range");
+    errEl.classList.add("hidden");
+    startBtn.disabled = true;
+    return;
+  }
+
+  const matched = getTripsInRange(state.startDate, state.endDate);
+  const uniqueProvs = new Set(matched.map(getTripProv).filter(Boolean));
+
+  if (matched.length === 0) {
+    summaryEl.textContent = rt("replayEmptyRange", "ไม่พบทริปในช่วงวันที่เลือก", "No trips found in this date range");
+    errEl.textContent = rt("replayEmptyHint", "ลองขยายช่วงเวลาหรือเลือก 'ทั้งหมด'", "Try expanding the range or selecting 'All Time'");
+    errEl.classList.remove("hidden");
+    startBtn.disabled = true;
+    return;
+  }
+
+  errEl.classList.add("hidden");
+  startBtn.disabled = false;
+  summaryEl.textContent = getLang() === "en"
+    ? `${matched.length} trips • ${uniqueProvs.size} provinces`
+    : `พบ ${matched.length} ทริป • ${uniqueProvs.size} จังหวัด`;
+}
+
+function showSetupPanel() {
+  cancelPlaybackTimers();
+  state.mode = "setup";
+  state.currentIndex = -1;
+
+  state.setupPanelEl.classList.remove("hidden");
+  state.cardSlotEl.innerHTML = "";
+  state.controlBarEl.classList.add("hidden");
+  state.topDateBtnEl.classList.add("hidden");
+  state.topDateBtnEl.classList.remove("inline-flex");
+  state.speedBtnEl.classList.add("hidden");
+  state.overlayEl.querySelector("#replayTopBrand").classList.remove("hidden");
+
+  syncStaticCopy();
+  state.overlayEl.querySelector("#replayStartDate").value = state.startDate;
+  state.overlayEl.querySelector("#replayEndDate").value = state.endDate;
+  updateSetupPreview();
+
+  clearMapVisuals();
+  if (state.geoData) {
+    setCameraInstant(state.overviewView);
+  }
+}
+
+// ============================================================================
+// D3 Map Building & Follow Camera Math
+// ============================================================================
+function buildMapGeometry() {
+  const width = state.stageEl.clientWidth || 430;
+  const height = state.stageEl.clientHeight || 820;
+
+  state.width = width;
+  state.height = height;
+
+  const topSafe = Math.min(82, Math.max(66, height * 0.1));
+  const bottomReserve = Math.min(235, Math.max(185, height * 0.29));
+  const padX = Math.max(24, Math.min(40, width * 0.08));
+
+  state.anchorX = width * 0.5;
+  state.anchorY = topSafe + (height - topSafe - bottomReserve) * 0.5;
+
+  state.projection = d3.geoMercator().fitExtent(
+    [[padX, topSafe], [width - padX, height - bottomReserve]],
+    state.geoData
+  );
+  state.pathGen = d3.geoPath().projection(state.projection);
+
+  state.provFeatures.clear();
+  state.provCentroids.clear();
+  state.provBounds.clear();
+
+  for (const f of state.geoData.features) {
+    const key = matchThaiProvinceName(f.properties);
+    if (!key) continue;
+    state.provFeatures.set(key, f);
+    const c = state.pathGen.centroid(f);
+    if (Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
+      state.provCentroids.set(key, c);
+    }
+    const b = state.pathGen.bounds(f);
+    if (b && Number.isFinite(b[0][0])) {
+      state.provBounds.set(key, b);
+    }
+  }
+
+  state.overviewView = [state.anchorX, state.anchorY, width];
+
+  const svg = d3.select("#replayMapSvg");
+  svg.selectAll("*").remove();
+  svg.attr("viewBox", `0 0 ${width} ${height}`);
+
+  const mapLayer = svg.append("g").attr("class", "replay-map-layer");
+  state.svg = svg;
+  state.mapLayer = mapLayer;
+  state.provLayer = mapLayer.append("g").attr("class", "replay-provs");
+  state.arcTrailLayer = mapLayer.append("g").attr("class", "replay-arcs-trail");
+  state.arcActiveLayer = mapLayer.append("g").attr("class", "replay-arcs-active");
+  state.pinVisitedLayer = mapLayer.append("g").attr("class", "replay-pins-visited");
+  state.pinActiveLayer = mapLayer.append("g").attr("class", "replay-pins-active");
+  state.labelLayer = mapLayer.append("g").attr("class", "replay-labels");
+
+  state.provLayer.selectAll("path")
+    .data(state.geoData.features)
+    .enter()
+    .append("path")
+    .attr("class", "replay-prov")
+    .attr("d", state.pathGen)
+    .attr("data-prov", d => matchThaiProvinceName(d.properties));
+
+  setCameraInstant(state.overviewView);
+}
+
+function getScaleFromView(view) {
+  return state.width / Math.max(1, view[2]);
+}
+
+function applyCameraTransform(view) {
+  if (!state.mapLayer) return;
+  state.currentView = view;
+  const k = getScaleFromView(view);
+  const tx = state.anchorX - view[0] * k;
+  const ty = state.anchorY - view[1] * k;
+  state.mapLayer.attr("transform", `translate(${tx},${ty}) scale(${k})`);
+
+  // Inverse scale markers & labels so pins remain crisp luxury dots when zoomed in
+  const inv = 1 / k;
+  state.mapLayer.selectAll(".replay-inv-scale").each(function () {
+    const x = this.getAttribute("data-x");
+    const y = this.getAttribute("data-y");
+    this.setAttribute("transform", `translate(${x},${y}) scale(${inv})`);
+  });
+}
+
+function setCameraInstant(view) {
+  applyCameraTransform(view);
+}
+
+function getProvinceCameraView(provKey, visitCount = 1) {
+  const c = state.provCentroids.get(provKey);
+  const b = state.provBounds.get(provKey);
+  if (!c || !b) return [...state.overviewView];
+
+  const availableH = Math.max(220, state.height - 270);
+  const bw = Math.max(10, b[1][0] - b[0][0]);
+  const bh = Math.max(10, b[1][1] - b[0][1]);
+
+  // ซูมตั้งต้นสำหรับครั้งที่ 1 (บาลานซ์ให้เห็นจังหวัดข้างเคียง)
+  const rawK = Math.min(state.width / (bw * 3.1), availableH / (bh * 3.1));
+  const baseK = Math.max(1.85, Math.min(3.35, rawK));
+
+  // ยิ่งไปซ้ำยิ่งซูมใกล้ขึ้นครั้งละ 26% (จำกัดเพดานที่ 7.5x เพื่อไม่ให้หลุดขอบจังหวัด)
+  const extraVisits = Math.max(0, (visitCount || 1) - 1);
+  const zoomBoost = Math.pow(1.26, Math.min(extraVisits, 5));
+  const targetK = Math.min(7.5, baseK * zoomBoost);
+
+  return [c[0], c[1], state.width / targetK];
+}
+
+function getArcControlPoint(p0, p1) {
+  const dx = p1[0] - p0[0];
+  const dy = p1[1] - p0[1];
+  const dist = Math.hypot(dx, dy);
+  const mx = (p0[0] + p1[0]) * 0.5;
+  const my = (p0[1] + p1[1]) * 0.5;
+  if (dist < 0.5) return [mx, my];
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  const curve = Math.min(46, dist * 0.22);
+  return [mx + nx * curve, my + ny * curve];
+}
+
+function buildArcPathD(p0, p1) {
+  if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 0.5) return "";
+  const c = getArcControlPoint(p0, p1);
+  return `M${p0[0].toFixed(2)},${p0[1].toFixed(2)} Q${c[0].toFixed(2)},${c[1].toFixed(2)} ${p1[0].toFixed(2)},${p1[1].toFixed(2)}`;
+}
+
+function getAngleDeg(p0, p1) {
+  if (!p0 || !p1) return 0;
+  const dx = p1[0] - p0[0];
+  const dy = p1[1] - p0[1];
+  if (Math.hypot(dx, dy) < 0.1) return 0;
+  return Math.atan2(dy, dx) * (180 / Math.PI);
+}
+
+function getHeadingForTripIndex(targetIdx) {
+  const trips = state.filteredTrips;
+  if (!trips.length || targetIdx < 0) return 0;
+  const currProv = getTripProv(trips[targetIdx]);
+  const pCurr = state.provCentroids.get(currProv);
+  if (!pCurr) return 0;
+
+  // กรณีมีจังหวัดก่อนหน้า -> หันตามมุมขาเข้าของเส้นโค้ง (P1 - C)
+  for (let i = targetIdx - 1; i >= 0; i--) {
+    const prevProv = getTripProv(trips[i]);
+    if (prevProv && prevProv !== currProv) {
+      const pPrev = state.provCentroids.get(prevProv);
+      if (pPrev) {
+        const ctrl = getArcControlPoint(pPrev, pCurr);
+        return getAngleDeg(ctrl, pCurr);
+      }
+    }
+  }
+
+  // กรณีเป็นจังหวัดแรกสุด -> หันไปรอตามทิศที่จะขับออกไป (C - P0)
+  for (let i = targetIdx + 1; i < trips.length; i++) {
+    const nextProv = getTripProv(trips[i]);
+    if (nextProv && nextProv !== currProv) {
+      const pNext = state.provCentroids.get(nextProv);
+      if (pNext) {
+        const ctrl = getArcControlPoint(pCurr, pNext);
+        return getAngleDeg(pCurr, ctrl);
+      }
+    }
+  }
+
+  return 0;
+}
+
+function getIdleModeForIndex(idx) {
+  const trips = state.filteredTrips;
+  if (!trips.length || idx <= 0) return "wiggle";
+  const currProv = getTripProv(trips[idx]);
+  const prevProv = getTripProv(trips[idx - 1]);
+  return (currProv && prevProv && currProv === prevProv) ? "orbit" : "wiggle";
+}
+
+// SVG รถเก๋ง Top-Down โทนสีน้ำเงินสไตล์ Yaris Ativ (หัวรถชี้ไปทางขวา +X = 0 องศา)
+// idleMode: "" (กำลังวิ่ง), "wiggle" (ขยับโยก), "orbit" (ขับวนรอบหมุด)
+function createYarisAtivSvgMarkup(withBeam = false, idleMode = "") {
+  const isIdle = idleMode === "wiggle" || idleMode === "orbit";
+
+  const beam = withBeam
+    ? `<path d="M13,-4.2 L30,-11 L30,11 L13,4.2 Z" fill="#fef08a" opacity="0.22" />`
+    : (isIdle
+      ? `<path class="replay-car-beam" d="M13,-4.2 L26,-9.5 L26,9.5 L13,4.2 Z" fill="#fef08a" />`
+      : "");
+
+  const exhaust = isIdle
+    ? `<g transform="translate(-15.5, 3.2)">
+         <circle class="replay-car-exhaust" cx="0" cy="0" r="2.1" />
+         <circle class="replay-car-exhaust is-delay" cx="0" cy="0" r="2.1" />
+       </g>`
+    : "";
+
+  const headlightCls = isIdle ? `class="replay-car-headlights"` : "";
+
+    // 4e4f50 ตัวถัง, 3d4044 หลังคา, 2a1d0f กระจก
+  const carBody = `
+    ${exhaust}
+    ${beam}
+    <ellipse cx="-0.4" cy="1.6" rx="14.2" ry="7.2" fill="rgba(15, 23, 42, 0.30)" />
+    <rect x="2.2" y="-8.3" width="2.8" height="2" rx="0.9" fill="#2a1d0f" stroke="#ffffff" stroke-width="0.65" />
+    <rect x="2.2" y="6.3" width="2.8" height="2" rx="0.9" fill="#2a1d0f" stroke="#ffffff" stroke-width="0.65" />
+    <path d="M-12.6,-6.2 L8.6,-6.2 C12.4,-6.2 14.2,-3.7 14.2,0 C14.2,3.7 12.4,6.2 8.6,6.2 L-12.6,6.2 C-13.9,6.2 -14.4,4.8 -14.4,0 C-14.4,-4.8 -13.9,-6.2 -12.6,-6.2 Z"
+      fill="#4e4f50" stroke="#ffffff" stroke-width="1.35" stroke-linejoin="round" />
+    <path d="M6.3,-4.7 C7.7,-3.1 7.7,3.1 6.3,4.7 L-9.7,4.5 C-11.1,3 -11.1,-3 -9.7,-4.5 Z"
+      fill="#0f172a" />
+    <rect x="-5.4" y="-4" width="7.4" height="8" rx="1.8" fill="#3d4044" />
+    <rect x="-4.4" y="-3.1" width="5.2" height="1.4" rx="0.7" fill="#93c5fd" opacity="0.6" />
+    <path d="M8.6,-3.3 L12.5,-2.3 M8.6,3.3 L12.5,2.3"
+      stroke="#60a5fa" stroke-width="0.65" stroke-linecap="round" opacity="0.8" />
+    <path ${headlightCls} d="M12.2,-4.7 Q13.4,-3.8 13.7,-2.2 M12.2,4.7 Q13.4,3.8 13.7,2.2"
+      fill="none" stroke="#fef9c3" stroke-width="1.2" stroke-linecap="round" />
+    <path d="M-13.4,-4.4 L-13.4,-1.8 M-13.4,1.8 L-13.4,4.4"
+      stroke="#fb7185" stroke-width="1.15" stroke-linecap="round" />
+  `;
+
+  if (!isIdle) return carBody;
+  const idleCls = idleMode === "orbit"
+    ? "replay-car-idle replay-car-orbit"
+    : "replay-car-idle replay-car-wiggle";
+  return `<g class="${idleCls}">${carBody}</g>`;
+}
+
+// ============================================================================
+// Drawing Helpers (Visited Heat Colors, Pins, Arcs, Labels)
+// ============================================================================
+function clearMapVisuals() {
+  if (!state.provLayer) return;
+  state.provLayer.selectAll(".replay-prov")
+    .style("fill", "var(--map-empty)")
+    .classed("is-visited", false)
+    .classed("is-active", false);
+  state.arcTrailLayer.selectAll("*").remove();
+  state.arcActiveLayer.selectAll("*").remove();
+  state.pinVisitedLayer.selectAll("*").remove();
+  state.pinActiveLayer.selectAll("*").remove();
+  state.labelLayer.selectAll("*").remove();
+}
+
+function computeProvCountsUpTo(lastIdx) {
+  const counts = {};
+  for (let i = 0; i <= lastIdx; i++) {
+    const prov = getTripProv(state.filteredTrips[i]);
+    if (prov) counts[prov] = (counts[prov] || 0) + 1;
+  }
+  return counts;
+}
+
+function applyProvinceColors(counts, activeProv = "") {
+  state.provLayer.selectAll(".replay-prov")
+    .style("fill", function () {
+      const prov = this.getAttribute("data-prov");
+      return getHeatColor(counts[prov] || 0);
+    })
+    .classed("is-visited", function () {
+      const prov = this.getAttribute("data-prov");
+      return (counts[prov] || 0) > 0;
+    })
+    .classed("is-active", function () {
+      if (!activeProv) return false;
+      return this.getAttribute("data-prov") === activeProv;
+    });
+}
+
+function renderVisitedPins(visitedSet, activeProv = "") {
+  const k = getScaleFromView(state.currentView);
+  const inv = 1 / k;
+  state.pinVisitedLayer.selectAll("*").remove();
+
+  visitedSet.forEach(prov => {
+    if (prov === activeProv) return;
+    const c = state.provCentroids.get(prov);
+    if (!c) return;
+    state.pinVisitedLayer.append("circle")
+      .attr("class", "replay-pin-visited replay-inv-scale")
+      .attr("data-x", c[0])
+      .attr("data-y", c[1])
+      .attr("r", 3.5)
+      .attr("transform", `translate(${c[0]},${c[1]}) scale(${inv})`);
+  });
+}
+
+function renderActivePinAndLabel(provKey, headingDeg = state.lastHeadingDeg, idleMode = state.lastIdleMode) {
+  state.pinActiveLayer.selectAll("*").remove();
+  state.labelLayer.selectAll("*").remove();
+  if (!provKey) return;
+
+  const c = state.provCentroids.get(provKey);
+  if (!c) return;
+
+  state.lastIdleMode = idleMode || "wiggle";
+
+  const k = getScaleFromView(state.currentView);
+  const inv = 1 / k;
+
+  const gPin = state.pinActiveLayer.append("g")
+    .attr("class", "replay-inv-scale")
+    .attr("data-x", c[0])
+    .attr("data-y", c[1])
+    .attr("transform", `translate(${c[0]},${c[1]}) scale(${inv})`);
+
+  gPin.append("circle").attr("class", "replay-pin-halo").attr("r", 11);
+  gPin.append("circle").attr("class", "replay-pulse-ring").attr("r", 9);
+
+  // แยก <g> ของรถไว้ด้านใน เพื่อไม่ให้ applyCameraTransform ไปเขียนทับมุมหมุน
+  gPin.append("g")
+    .attr("transform", `rotate(${(headingDeg || 0).toFixed(1)}) scale(0.95)`)
+    .html(createYarisAtivSvgMarkup(false, state.lastIdleMode));
+
+  const label = getProvinceLabel(provKey);
+  const gLabel = state.labelLayer.append("g")
+    .attr("class", "replay-inv-scale pointer-events-none")
+    .attr("data-x", c[0])
+    .attr("data-y", c[1])
+    .attr("transform", `translate(${c[0]},${c[1]}) scale(${inv})`);
+
+  gLabel.append("text")
+    .attr("y", state.lastIdleMode === "orbit" ? -31 : -26)
+    .attr("text-anchor", "middle")
+    .attr("font-size", "11px")
+    .attr("font-weight", "700")
+    .attr("fill", "var(--text-primary)")
+    .attr("stroke", "var(--bg-surface)")
+    .attr("stroke-width", "3.5px")
+    .attr("paint-order", "stroke fill")
+    .text(label);
+}
+
+function drawSnapshotUpTo(targetIdx) {
+  clearMapVisuals();
+  if (targetIdx < 0 || !state.filteredTrips.length) return;
+
+  const counts = computeProvCountsUpTo(targetIdx);
+  const activeProv = state.mode === "finale" ? "" : getTripProv(state.filteredTrips[targetIdx]);
+  applyProvinceColors(counts, activeProv);
+
+  const visitedSet = new Set(Object.keys(counts));
+  let prevProv = "";
+  for (let i = 0; i <= targetIdx; i++) {
+    const prov = getTripProv(state.filteredTrips[i]);
+    if (prevProv && prov && prevProv !== prov) {
+      const p0 = state.provCentroids.get(prevProv);
+      const p1 = state.provCentroids.get(prov);
+      if (p0 && p1) {
+        const d = buildArcPathD(p0, p1);
+        if (d) {
+          state.arcTrailLayer.append("path")
+            .attr("class", "replay-arc-trail")
+            .attr("d", d);
+        }
+      }
+    }
+    if (prov) prevProv = prov;
+  }
+
+  renderVisitedPins(visitedSet, activeProv);
+  if (activeProv) {
+    renderActivePinAndLabel(activeProv, getHeadingForTripIndex(targetIdx), getIdleModeForIndex(targetIdx));
+  }
+}
+
+// ============================================================================
+// Card Rendering (Glassmorphism Memory Card & Finale Summary Card)
+// ============================================================================
+function renderMemoryCard(trip, visitNumInProv) {
+  const provKey = getTripProv(trip);
+  const provLabel = getProvinceLabel(provKey || trip.province || "");
+  const dateLabel = formatDisplayDate(trip.date);
+  const tags = parseTags(trip.tag).slice(0, 2);
+  const hasImage = isSafeImageUrl(trip.image);
+  const iconFallback = getPrimaryCategoryIcon(trip.tag);
+
+  const thumbHtml = hasImage
+    ? `<button type="button" id="replayCardImgBtn" aria-label="View photo"
+         class="relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden border border-[var(--border)] bg-subtle shrink-0 cursor-zoom-in group">
+         <img src="${escapeHtml(trip.image)}" alt="${escapeHtml(trip.place)}" referrerpolicy="no-referrer"
+           onerror="this.parentElement.innerHTML='<div class=&quot;w-full h-full flex items-center justify-center text-2xl bg-accentSoft&quot;>${escapeHtml(iconFallback)}</div>'"
+           class="w-full h-full object-cover block transition-transform duration-300 group-hover:scale-105" />
+       </button>`
+    : `<div class="w-20 h-20 rounded-2xl bg-accentSoft border border-[var(--accent)]/15 flex items-center justify-center text-3xl shrink-0">
+         ${escapeHtml(iconFallback)}
+       </div>`;
+
+  const tagsHtml = tags
+    .map(tg => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accentSoft text-accent">${escapeHtml(getCategoryLabel(tg))}</span>`)
+    .join("");
+
+  const noteHtml = trip.note
+    ? `<p class="text-[11px] text-[var(--text-secondary)] line-clamp-2 mt-1 leading-relaxed">${escapeHtml(trip.note)}</p>`
+    : "";
+
+  const visitBadge = visitNumInProv > 1
+    ? `<span class="px-1.5 py-0.5 rounded-md bg-subtle text-[10px] font-num font-semibold text-[var(--text-muted)]">#${visitNumInProv}</span>`
+    : "";
+
+  state.cardSlotEl.innerHTML = `
+    <article class="replay-glass replay-card-enter rounded-3xl p-3.5 flex items-start gap-3.5">
+      ${thumbHtml}
+      <div class="min-w-0 flex-1 py-0.5">
+        <div class="flex items-center flex-wrap gap-1.5 text-[10px] text-[var(--text-muted)]">
+          <span class="font-num font-semibold text-accent">${escapeHtml(dateLabel)}</span>
+          <span>•</span>
+          <span class="font-semibold text-[var(--text-secondary)] truncate">${escapeHtml(provLabel)}</span>
+          ${visitBadge}
+        </div>
+        <h3 class="text-sm font-bold text-[var(--text-primary)] leading-snug mt-0.5 line-clamp-2">
+          ${escapeHtml(trip.place)}
+        </h3>
+        ${noteHtml}
+        ${tagsHtml ? `<div class="flex flex-wrap gap-1 mt-2">${tagsHtml}</div>` : ""}
+      </div>
+    </article>
+  `;
+
+  const imgBtn = state.cardSlotEl.querySelector("#replayCardImgBtn");
+  if (imgBtn && hasImage) {
+    imgBtn.onclick = () => {
+      if (state.mode === "playing") pauseReplay();
+      openImageLightbox(trip.image, trip.place);
+    };
+  }
+}
+
+function renderFinaleCard() {
+  const trips = state.filteredTrips;
+  const counts = computeProvCountsUpTo(trips.length - 1);
+  const provEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const topProv = provEntries[0]?.[0] || "";
+  const topCount = provEntries[0]?.[1] || 0;
+
+  const rangeText = `${formatDisplayDate(state.startDate)} – ${formatDisplayDate(state.endDate)}`;
+  const topLabel = topProv ? `${getProvinceLabel(topProv)} (${topCount})` : "-";
+
+  state.cardSlotEl.innerHTML = `
+    <div class="replay-glass replay-card-enter rounded-3xl p-5 text-center space-y-4">
+      <div class="space-y-1">
+        <p class="text-[10px] font-bold tracking-[0.22em] uppercase text-accent">
+          ${escapeHtml(rt("replayFinaleTag", "JOURNEY COMPLETE", "JOURNEY COMPLETE"))}
+        </p>
+        <p class="text-xs font-num font-semibold text-[var(--text-secondary)]">${escapeHtml(rangeText)}</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 py-2.5 border-y border-[var(--border)]">
+        <div>
+          <span class="block text-[10px] text-[var(--text-muted)]">${escapeHtml(rt("replayStatTrips", "ทริป", "Trips"))}</span>
+          <span class="font-num text-base font-bold text-[var(--text-primary)]">${trips.length}</span>
+        </div>
+        <div>
+          <span class="block text-[10px] text-[var(--text-muted)]">${escapeHtml(rt("replayStatProvs", "จังหวัด", "Provinces"))}</span>
+          <span class="font-num text-base font-bold text-accent">${provEntries.length}</span>
+        </div>
+        <div class="min-w-0">
+          <span class="block text-[10px] text-[var(--text-muted)]">${escapeHtml(rt("replayStatTop", "ที่โปรด", "Top Spot"))}</span>
+          <span class="block text-xs font-bold text-[var(--text-primary)] truncate mt-0.5">${escapeHtml(topLabel)}</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="replayBtnEditRange" type="button"
+          class="h-10 rounded-full border border-[var(--border)] bg-surface/70 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-accent cursor-pointer">
+          ${escapeHtml(rt("replayEditRange", "แก้ช่วงวันที่", "Edit Range"))}
+        </button>
+        <button id="replayBtnWatchAgain" type="button"
+          class="btn-lift h-10 rounded-full bg-accent text-white text-xs font-semibold hover:opacity-90 cursor-pointer">
+          ↻ ${escapeHtml(rt("replayWatchAgain", "เล่นซ้ำ", "Replay"))}
+        </button>
+      </div>
+    </div>
+  `;
+
+  state.cardSlotEl.querySelector("#replayBtnEditRange").onclick = showSetupPanel;
+  state.cardSlotEl.querySelector("#replayBtnWatchAgain").onclick = startReplayPlayback;
+}
+
+// ============================================================================
+// Controls Sync
+// ============================================================================
+function updateControlsUI() {
+  const total = state.filteredTrips.length;
+  const shown = Math.max(0, state.currentIndex + 1);
+  state.counterEl.textContent = `${shown} / ${total}`;
+  state.scrubberEl.max = String(Math.max(0, total - 1));
+  state.scrubberEl.value = String(Math.max(0, state.currentIndex));
+  const pct = total <= 1 ? 100 : (Math.max(0, state.currentIndex) / (total - 1)) * 100;
+  state.scrubberEl.style.setProperty("--replay-pct", `${pct}%`);
+
+  const isPlaying = state.mode === "playing";
+  state.playPauseBtnEl.innerHTML = isPlaying
+    ? `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>`
+    : `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L8.02 4.29A1 1 0 0 0 6.5 5.14Z"/></svg>`;
+}
+
+// ============================================================================
+// Core Cinematic Playback Engine (Follow Camera + Luminous Arc)
+// ============================================================================
+function animateCameraAndArc({ fromView, toView, arcD, duration, token, onDone }) {
+  const useReduced = prefersReducedMotion();
+  const actualDuration = useReduced ? 120 : Math.max(220, duration);
+
+  const zoomInterp = d3.interpolateZoom(fromView, toView);
+
+  let activePathNode = null;
+  let pathLen = 0;
+  let glowPathSel = null;
+  let mainPathSel = null;
+  let runnerCarSel = null;
+
+  state.arcActiveLayer.selectAll("*").remove();
+
+  if (arcD) {
+    glowPathSel = state.arcActiveLayer.append("path")
+      .attr("class", "replay-arc-glow")
+      .attr("d", arcD);
+    mainPathSel = state.arcActiveLayer.append("path")
+      .attr("class", "replay-arc-active")
+      .attr("d", arcD);
+    activePathNode = mainPathSel.node();
+    pathLen = activePathNode.getTotalLength();
+
+    if (!useReduced) {
+      glowPathSel
+        .attr("stroke-dasharray", `${pathLen} ${pathLen}`)
+        .attr("stroke-dashoffset", pathLen);
+      mainPathSel
+        .attr("stroke-dasharray", `${pathLen} ${pathLen}`)
+        .attr("stroke-dashoffset", pathLen);
+
+      runnerCarSel = state.arcActiveLayer.append("g")
+        .html(createYarisAtivSvgMarkup(true));
+
+      // วางรถไว้จุดเริ่มต้นตั้งแต่เฟรมแรก กันกระพริบที่มุม (0,0)
+      const startPt = activePathNode.getPointAtLength(0);
+      const nextPt = activePathNode.getPointAtLength(Math.min(pathLen, 2));
+      const initDeg = getAngleDeg([startPt.x, startPt.y], [nextPt.x, nextPt.y]);
+      const initInv = 1 / getScaleFromView(fromView);
+      state.lastHeadingDeg = initDeg;
+      runnerCarSel.attr(
+        "transform",
+        `translate(${startPt.x},${startPt.y}) scale(${initInv}) rotate(${initDeg.toFixed(1)})`
+      );
+    }
+  }
+
+  const startTime = performance.now();
+
+  const frame = (now) => {
+    if (token !== state.runToken || !state.isOpen) return;
+    const rawT = Math.min(1, (now - startTime) / actualDuration);
+
+    // ขยับกล้อง
+    applyCameraTransform(zoomInterp(rawT));
+
+    // ลากเส้นโค้ง + ขับรถ Yaris Ativ หมุนตามความโค้ง
+    if (activePathNode && !useReduced) {
+      const arcT = d3.easeCubicInOut(rawT);
+      const offset = pathLen * (1 - arcT);
+      glowPathSel.attr("stroke-dashoffset", offset);
+      mainPathSel.attr("stroke-dashoffset", offset);
+
+      const currLen = pathLen * arcT;
+      const pt = activePathNode.getPointAtLength(currLen);
+      const delta = Math.max(0.8, Math.min(2.5, pathLen * 0.02));
+      const ptA = activePathNode.getPointAtLength(Math.max(0, currLen - delta * 0.5));
+      const ptB = activePathNode.getPointAtLength(Math.min(pathLen, currLen + delta * 0.5));
+      const headingDeg = Math.hypot(ptB.x - ptA.x, ptB.y - ptA.y) > 0.05
+        ? Math.atan2(ptB.y - ptA.y, ptB.x - ptA.x) * (180 / Math.PI)
+        : state.lastHeadingDeg;
+      state.lastHeadingDeg = headingDeg;
+
+      const inv = 1 / getScaleFromView(state.currentView);
+      runnerCarSel.attr(
+        "transform",
+        `translate(${pt.x},${pt.y}) scale(${inv}) rotate(${headingDeg.toFixed(1)})`
+      );
+    }
+
+    if (rawT < 1) {
+      state.rafId = requestAnimationFrame(frame);
+    } else {
+      state.rafId = null;
+      if (activePathNode) {
+        state.arcTrailLayer.append("path")
+          .attr("class", "replay-arc-trail")
+          .attr("d", arcD);
+        state.arcActiveLayer.selectAll("*").remove();
+      }
+      if (typeof onDone === "function") onDone();
+    }
+  };
+
+  state.rafId = requestAnimationFrame(frame);
+}
+
+function playStep(idx) {
+  if (!state.isOpen || state.mode !== "playing") return;
+  const trips = state.filteredTrips;
+  if (idx >= trips.length) {
+    enterFinale();
+    return;
+  }
+
+  cancelPlaybackTimers();
+  const token = state.runToken;
+  const prevIdx = state.currentIndex;
+  state.currentIndex = idx;
+  updateControlsUI();
+
+  const trip = trips[idx];
+  const prov = getTripProv(trip);
+  const prevProv = prevIdx >= 0 ? getTripProv(trips[prevIdx]) : "";
+  const sameProv = prevIdx >= 0 && prov && prov === prevProv;
+
+  const countsNow = computeProvCountsUpTo(idx);
+  const visitCount = prov ? countsNow[prov] : 1;
+  const speed = getSpeed();
+
+  const showCardNow = () => {
+    const existingCard = state.cardSlotEl.firstElementChild;
+    if (existingCard && sameProv) {
+      existingCard.classList.remove("replay-card-enter");
+      existingCard.classList.add("replay-card-exit");
+      state.cardSwapTimerId = setTimeout(() => {
+        if (token !== state.runToken) return;
+        renderMemoryCard(trip, visitCount);
+      }, 170);
+    } else {
+      renderMemoryCard(trip, visitCount);
+    }
+  };
+
+  const scheduleNext = (dwellMs) => {
+    state.timerId = setTimeout(() => {
+      if (token !== state.runToken || state.mode !== "playing") return;
+      playStep(idx + 1);
+    }, dwellMs / speed);
+  };
+
+  // ทริปถัดไปอยู่จังหวัดเดิม: ซูมเข้าไปใกล้ขึ้นอีก + เข้มสีขึ้น + คงรถไว้ที่เดิม
+  if (sameProv) {
+    const fromView = [...state.currentView];
+    const toView = prov ? getProvinceCameraView(prov, visitCount) : [...state.overviewView];
+    applyProvinceColors(countsNow, prov);
+    renderActivePinAndLabel(prov, state.lastHeadingDeg, "orbit");
+    showCardNow();
+
+    animateCameraAndArc({
+      fromView,
+      toView,
+      arcD: "",
+      duration: 780 / speed,
+      token,
+      onDone: () => {
+        if (token !== state.runToken || state.mode !== "playing") return;
+        scheduleNext(1450);
+      }
+    });
+    return;
+  }
+
+  // Moving to a new province
+  const fromView = [...state.currentView];
+  const toView = prov ? getProvinceCameraView(prov, visitCount) : [...state.overviewView];
+
+  const p0 = prevProv ? state.provCentroids.get(prevProv) : null;
+  const p1 = prov ? state.provCentroids.get(prov) : null;
+  const arcD = (p0 && p1 && prevProv !== prov) ? buildArcPathD(p0, p1) : "";
+  const dist = (p0 && p1) ? Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) : 0;
+
+  const topSafe = Math.min(82, Math.max(66, state.height * 0.1));
+  const bottomReserve = Math.min(235, Math.max(185, state.height * 0.29));
+  const mapSpan = Math.max(260, state.height - topSafe - bottomReserve);
+  const normDist = dist / mapSpan;
+
+  // คำนวณความเร็วรถขยับตามความสูง (ระยะทาง)
+  const travelMs = idx === 0
+    ? 1150 / speed
+    : Math.min(3400, Math.max(950, 900 + normDist * 3300)) / speed;
+
+  // Hide active pin briefly while traveling to next province
+  if (prevIdx >= 0) {
+    const prevCounts = computeProvCountsUpTo(prevIdx);
+    renderVisitedPins(new Set(Object.keys(prevCounts)), "");
+    state.pinActiveLayer.selectAll("*").remove();
+    state.labelLayer.selectAll("*").remove();
+  }
+
+  if (idx === 0) {
+    state.lastHeadingDeg = getHeadingForTripIndex(0);
+    state.lastIdleMode = "wiggle";
+    applyProvinceColors(countsNow, prov);
+    showCardNow();
+  }
+
+  animateCameraAndArc({
+    fromView,
+    toView,
+    arcD,
+    duration: travelMs,
+    token,
+    onDone: () => {
+      if (token !== state.runToken) return;
+      applyProvinceColors(countsNow, prov);
+      renderVisitedPins(new Set(Object.keys(countsNow)), prov);
+      renderActivePinAndLabel(prov, state.lastHeadingDeg, "wiggle");
+      if (idx !== 0) showCardNow();
+      scheduleNext(idx === 0 ? 2200 : 2150);
+    }
+  });
+}
+
+function enterFinale() {
+  cancelPlaybackTimers();
+  state.mode = "finale";
+  state.currentIndex = state.filteredTrips.length - 1;
+  updateControlsUI();
+
+  const token = state.runToken;
+  const counts = computeProvCountsUpTo(state.filteredTrips.length - 1);
+  applyProvinceColors(counts, "");
+  renderVisitedPins(new Set(Object.keys(counts)), "");
+  state.pinActiveLayer.selectAll("*").remove();
+  state.labelLayer.selectAll("*").remove();
+
+  animateCameraAndArc({
+    fromView: [...state.currentView],
+    toView: [...state.overviewView],
+    arcD: "",
+    duration: 1400 / getSpeed(),
+    token,
+    onDone: () => {
+      if (token !== state.runToken) return;
+      renderFinaleCard();
+    }
+  });
+}
+
+function startReplayPlayback() {
+  if (!state.startDate || !state.endDate || state.startDate > state.endDate) return;
+  const matched = getTripsInRange(state.startDate, state.endDate);
+  if (!matched.length) return;
+
+  cancelPlaybackTimers();
+  state.filteredTrips = matched;
+  state.mode = "playing";
+  state.currentIndex = -1;
+
+  state.setupPanelEl.classList.add("hidden");
+  state.controlBarEl.classList.remove("hidden");
+  state.topDateBtnEl.classList.remove("hidden");
+  state.topDateBtnEl.classList.add("inline-flex");
+  state.overlayEl.querySelector("#replayTopDateLabel").textContent = getShortYearRange(state.startDate, state.endDate);
+  state.speedBtnEl.classList.remove("hidden");
+  state.overlayEl.querySelector("#replayTopBrand").classList.add("hidden");
+
+  clearMapVisuals();
+  setCameraInstant(state.overviewView);
+  updateControlsUI();
+  playStep(0);
+}
+
+function pauseReplay() {
+  if (state.mode !== "playing") return;
+  cancelPlaybackTimers();
+  state.mode = "paused";
+  if (state.currentIndex >= 0 && state.filteredTrips[state.currentIndex]) {
+    const counts = computeProvCountsUpTo(state.currentIndex);
+    const prov = getTripProv(state.filteredTrips[state.currentIndex]);
+    const visitCount = prov ? counts[prov] : 1;
+    drawSnapshotUpTo(state.currentIndex);
+    setCameraInstant(getProvinceCameraView(prov, visitCount));
+    renderMemoryCard(state.filteredTrips[state.currentIndex], visitCount);
+  }
+  updateControlsUI();
+}
+
+function togglePlayPause() {
+  if (state.mode === "playing") {
+    pauseReplay();
+  } else if (state.mode === "paused") {
+    state.mode = "playing";
+    updateControlsUI();
+    playStep(Math.min(state.currentIndex + 1, state.filteredTrips.length));
+  } else if (state.mode === "finale") {
+    startReplayPlayback();
+  }
+}
+
+function jumpToStep(idx, shouldPause = true) {
+  cancelPlaybackTimers();
+  const clamped = Math.max(0, Math.min(idx, state.filteredTrips.length - 1));
+  state.currentIndex = clamped;
+  state.mode = shouldPause ? "paused" : "playing";
+
+  const trip = state.filteredTrips[clamped];
+  const prov = getTripProv(trip);
+  const counts = computeProvCountsUpTo(clamped);
+  const visitCount = prov ? counts[prov] : 1;
+  state.lastHeadingDeg = getHeadingForTripIndex(clamped);
+  state.lastIdleMode = getIdleModeForIndex(clamped);
+
+  drawSnapshotUpTo(clamped);
+  renderMemoryCard(trip, visitCount);
+  updateControlsUI();
+
+  const token = state.runToken;
+  animateCameraAndArc({
+    fromView: [...state.currentView],
+    toView: prov ? getProvinceCameraView(prov, visitCount) : [...state.overviewView],
+    arcD: "",
+    duration: 360,
+    token,
+    onDone: () => {
+      if (token === state.runToken && state.mode === "playing") {
+        playStep(clamped + 1);
+      }
+    }
+  });
+}
+
+// ============================================================================
+// Public API
+// ============================================================================
+export async function openTravelReplay({ trips = [], normalizeProvince } = {}) {
+  const thaiTrips = (trips || [])
+    .filter(isThaiTrip)
+    .filter(tr => Boolean(tr.date))
+    .sort(compareTripsAsc);
+
+  if (thaiTrips.length === 0) {
+    showToast(rt("replayNoThaiTrips", "ยังไม่มีทริปในประเทศไทยให้เล่นย้อนเวลา", "No Thailand trips to replay yet"));
+    return;
+  }
+
+  const geoData = await loadThaiGeoData();
+  if (!geoData) {
+    showToast(rt("replayMapError", "ไม่สามารถโหลดแผนที่ประเทศไทยได้", "Unable to load Thailand map"));
+    return;
+  }
+
+  ensureOverlayDom();
+
+  state.allTrips = trips;
+  state.thaiTripsAll = thaiTrips;
+  if (typeof normalizeProvince === "function") {
+    state.normalizeProvince = normalizeProvince;
+  }
+  state.geoData = geoData;
+
+  // Default range: earliest trip date -> today
+  state.startDate = thaiTrips[0].date;
+  state.endDate = getTodayLocalISO();
+
+  state.previousBodyOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+
+  state.isOpen = true;
+  state.overlayEl.classList.remove("hidden");
+
+  // Wait one frame so clientWidth/clientHeight reflect visible overlay frame
+  requestAnimationFrame(() => {
+    if (!state.isOpen) return;
+    buildMapGeometry();
+    showSetupPanel();
+  });
+}
+
+export function closeTravelReplay() {
+  if (!state.isOpen) return;
+  cancelPlaybackTimers();
+  state.isOpen = false;
+  state.mode = "setup";
+  if (state.overlayEl) {
+    state.overlayEl.classList.add("hidden");
+  }
+  document.body.style.overflow = state.previousBodyOverflow || "";
+}

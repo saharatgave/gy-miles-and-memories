@@ -18,7 +18,7 @@ function getGasUrl() {
 async function withLoading(fn) {
   setGlobalLoading(true);
   try {
-    return await fn();
+    return await fn();  // รอ function ที่เรียกทำงานเสร็จ
   } finally {
     setGlobalLoading(false);
   }

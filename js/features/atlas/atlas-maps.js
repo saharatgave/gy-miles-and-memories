@@ -7,13 +7,54 @@ import { t, getProvinceLabel, getCountryLabel } from "../../core/i18n.js";
 
 let thaiZoom = null;
 let worldZoom = null;
+let cachedThaiGeoData = null;
+let thaiGeoLoadPromise = null;
 
-function getHeatColor(count) {
+export function getHeatColor(count) {
   if (!count || count <= 0) return "var(--map-empty)"; // 0 ครั้ง
   if (count == 1) return "var(--map-lv1)";             // 1 ครั้ง
   if (count <= 3) return "var(--map-lv2)";             // 2-3 ครั้ง
   if (count <= 9) return "var(--map-lv3)";             // 4-9 ครั้ง (4+)
   return "var(--map-lv4)";                             // 10+ ครั้ง
+}
+
+export function getThaiGeoData() {
+  return cachedThaiGeoData;
+}
+
+export async function loadThaiGeoData() {
+  if (cachedThaiGeoData) return cachedThaiGeoData;
+  if (thaiGeoLoadPromise) return thaiGeoLoadPromise;
+
+  // const urls = [
+  //   "https://raw.githubusercontent.com/apisit/thailand.json/master/thailand.json",
+  //   "https://raw.githubusercontent.com/cvibhagool/thailand-map/master/thailand-provinces.geojson"
+  // ];
+  // โหลดข้อมูลเส้นขอบเขตจังหวัดของประเทศไทยจากไฟล์ในโปรเจกต์
+  const urls = [
+    "./vendor/thailand.json"
+  ];
+
+  thaiGeoLoadPromise = (async () => {
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const raw = await res.json();
+        cachedThaiGeoData = raw.type === "Topology"
+          ? topojson.feature(raw, raw.objects[Object.keys(raw.objects)[0]])
+          : raw;
+        return cachedThaiGeoData;
+      } catch (e) {}
+    }
+    return null;
+  })();
+
+  try {
+    return await thaiGeoLoadPromise;
+  } finally {
+    if (!cachedThaiGeoData) thaiGeoLoadPromise = null;
+  }
 }
 
 function getWorldHeatColor(count) {
@@ -57,7 +98,7 @@ export async function initThailandMap({ getStats, normalizeProvince, onSelectPro
   const g = svg.append("g").attr("class", "map-layer");
 
   thaiZoom = d3.zoom()
-    .scaleExtent([1, 8])
+    .scaleExtent([1, 8]) // จำกัดการซูมไว้ที่ 1 เท่าถึง 8 เท่า
     .on("zoom", (event) => g.attr("transform", event.transform));
   svg.call(thaiZoom);
 
@@ -65,30 +106,10 @@ export async function initThailandMap({ getStats, normalizeProvince, onSelectPro
   document.getElementById("thaiZoomOut").onclick = () => svg.transition().duration(220).call(thaiZoom.scaleBy, 0.7);
   document.getElementById("thaiZoomReset").onclick = () => svg.transition().duration(280).call(thaiZoom.transform, d3.zoomIdentity);
 
-  // const urls = [
-  //   "https://raw.githubusercontent.com/apisit/thailand.json/master/thailand.json",
-  //   "https://raw.githubusercontent.com/cvibhagool/thailand-map/master/thailand-provinces.geojson"
-  // ];
-  // โหลดข้อมูลเส้นขอบเขตจังหวัดของประเทศไทยจากไฟล์ในโปรเจกต์
-  const urls = [
-    "./vendor/thailand.json"
-  ];
-
-  let geoData = null;
-  for (const url of urls) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const raw = await res.json();
-      geoData = raw.type === "Topology"
-        ? topojson.feature(raw, raw.objects[Object.keys(raw.objects)[0]])
-        : raw;
-      break;
-    } catch (e) {}
-  }
-
+  const geoData = await loadThaiGeoData();
   if (!geoData) return;
 
+  // ย่อ-ขยายแผนที่ให้พอดีกรอบ (Projection): พิกัดในไฟล์เป็นละติจูด/ลองจิจูดบนทรงกลมโลก จึงต้องแปลงลงบนจอแบน 2 มิติ ด้วยสูตร Projection ที่ต่างกัน:
   const projection = d3.geoMercator().fitExtent([[20, 20], [width - 20, height - 44]], geoData);
   const pathGen = d3.geoPath().projection(projection);
 

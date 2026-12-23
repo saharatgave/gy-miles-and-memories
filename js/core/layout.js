@@ -129,10 +129,11 @@ let pendingRequests = 0;
  * เปิด/ปิดแถบคลื่นแสงด้านบนสุดของจอ (รองรับการยิง API ซ้อนกันหลายตัว)
  */
 export function setGlobalLoading(isLoading) {
+  // isLoading true = +1, false -1
   pendingRequests = Math.max(0, pendingRequests + (isLoading ? 1 : -1));
   const bar = document.getElementById("globalWaveBar");
   if (bar) {
-    bar.classList.toggle("active", pendingRequests > 0);
+    bar.classList.toggle("active", pendingRequests > 0);  // เป็น 0 ไม่ active
   }
 }
 

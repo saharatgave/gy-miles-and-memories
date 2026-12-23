@@ -27,6 +27,7 @@ import {
   renderCountryChips,
   compareTrips
 } from "./atlas-ui.js";
+import { openTravelReplay } from "./atlas-replay.js";
 
 let trips = [];
 let pendingTripImageData = ""; // เก็บ Base64 ชั่วคราวตอนเลือกไฟล์ (ไม่โชว์ในช่อง URL)
@@ -453,9 +454,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       // ถ้า #pinModal เปิดซ้อนอยู่ ให้ปิด #pinModal ก่อน ไม่ปิด #tripModal
       const pinModal = document.getElementById("pinModal");
       if (pinModal && !pinModal.classList.contains("hidden")) return;
+      // ถ้า #travelReplayOverlay เปิดซ้อนอยู่ ให้ปิด ก่อน ไม่ปิด #tripModal
+      const replayOverlay = document.getElementById("travelReplayOverlay");
+      if (replayOverlay && !replayOverlay.classList.contains("hidden")) return;
       closeTripModal();
     }
   });
+  const btnOpenReplay = document.getElementById("btnOpenReplay");
+  if (btnOpenReplay) {
+    btnOpenReplay.onclick = () => openTravelReplay({ trips, normalizeProvince });
+  }
 
   bindRealTimeClear([
     ["inputCountry", "errCountry", "change"],

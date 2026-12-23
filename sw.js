@@ -13,13 +13,16 @@
 // - ปล่อยผ่าน Google Apps Script, Google Drive และคำขอ POST ออกเน็ตสด
 // ============================================================================
 
-const SHELL_CACHE = "gy-shell-v1";
-const CDN_CACHE = "gy-cdn-v1";
+// ** เพิ่ม/ลบ/เปลี่ยนชื่อไฟล์, หรืออัปเดตใหญ่ข้ามหลายไฟล์พร้อมกัน ให้แก้ version cache ตัวพวก lib จะได้เปลี่ยน
+// ** ใช้กับแค่พวก Lib พวกไฟล์หลัก มันตาม network อยู่แล้ว ไม่เกี่ยวกับ cache version
+const SHELL_CACHE = "gy-shell-v2";  
+const CDN_CACHE = "gy-cdn-v2";
 
 // เช็กชื่อไฟล์และตัวพิมพ์เล็ก-ใหญ่ให้ตรงกับใน Repo ทุกตัว
 // (หากไฟล์ใดติด 404 การ install รอบนั้นจะล้มเหลวทั้งชุด)
 const APP_SHELL_FILES = [
   "./",
+  "./login.html",
   "./index.html",
   "./feed.html",
   "./guide.html",
@@ -30,6 +33,7 @@ const APP_SHELL_FILES = [
   "./icon-512.png",
   "./css/theme.css",
   "./css/feed.css",
+  "./js/core/auth.js",
   "./js/core/config.js",
   "./js/core/prefs.js",
   "./js/core/i18n.js",
@@ -39,6 +43,7 @@ const APP_SHELL_FILES = [
   "./js/features/atlas/atlas-app.js",
   "./js/features/atlas/atlas-maps.js",
   "./js/features/atlas/atlas-ui.js",
+  "./js/features/atlas/atlas-replay.js",
   "./js/features/feed/feed-app.js",
   "./js/features/feed/feed-ui.js",
   "./js/features/feed/feed-media.js",
@@ -98,9 +103,9 @@ self.addEventListener("fetch", (event) => {
   if (isSameOrigin) {
     const vendorPrefix = new URL("./vendor/", self.registration.scope).pathname;
     if (url.pathname.startsWith(vendorPrefix)) {
-      event.respondWith(cacheFirstVendor(request));
+      event.respondWith(cacheFirstVendor(request)); // เก็บ cache ไม่เปลี่ยนถ้าไม่ clear cache
     } else {
-      event.respondWith(networkFirstShell(request));
+      event.respondWith(networkFirstShell(request)); // Network-First	ได้ของใหม่ถ้ามีเน็ต
     }
   } else {
     staleWhileRevalidateCdn(event);

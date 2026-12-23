@@ -134,19 +134,31 @@
     <!-- VIEW 1: THAILAND MAP + TIMELINE -->
     <section id="viewThailand" class="stagger-2 grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-7 bg-surface border border-[var(--border)] rounded-2xl overflow-hidden">
-        <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between gap-2">
-          <div>
+        <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2.5">
+          <div class="min-w-0">
             <h2 data-i18n="mapThaiTitle" class="text-sm font-bold">แผนที่ประเทศไทย</h2>
             <p id="selectedProvSummary" class="text-xs text-[var(--text-muted)] mt-0.5">แตะจังหวัดบนแผนที่เพื่อกรองประวัติ</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
             <button id="btnResetFilter" type="button" data-i18n="btnResetFilter" class="hidden text-xs font-medium text-accent hover:underline">ล้างตัวกรอง</button>
             <button id="btnQuickAddProv" type="button" data-i18n="btnQuickAdd"
-              class="btn-lift text-xs font-semibold px-3 py-1.5 rounded-full bg-accentSoft text-accent hover:opacity-90">+ เพิ่มทริปจุดนี้</button>
+              class="btn-lift text-xs font-semibold px-3 py-1.5 rounded-full bg-accentSoft text-accent hover:opacity-90 whitespace-nowrap">+ เพิ่มทริปจุดนี้</button>
           </div>
         </div>
 
         <div id="thaiMapWrap" class="relative w-full h-[440px] sm:h-[560px] bg-[var(--map-bg)] select-none touch-none overflow-hidden">
+          <!-- Floating Replay Button (Rotating Glow Border) -->
+          <div class="absolute left-3 top-3 z-10">
+            <button id="btnOpenReplay" type="button" aria-label="Travel Replay" class="btn-replay-glow cursor-pointer">
+              <span class="btn-replay-inner">
+                <svg class="replay-play-icon w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M6.5 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L8.02 4.29A1 1 0 0 0 6.5 5.14Z" />
+                </svg>
+                <span data-i18n="btnReplay">Replay</span>
+              </span>
+            </button>
+          </div>
+          <!-- zoom and reset -->
           <div class="absolute right-3 top-3 z-10 flex flex-col gap-1.5">
             <button id="thaiZoomIn" type="button" aria-label="Zoom In" class="map-ctrl">+</button>
             <button id="thaiZoomOut" type="button" aria-label="Zoom Out" class="map-ctrl">−</button>
