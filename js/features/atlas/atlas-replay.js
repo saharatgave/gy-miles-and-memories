@@ -10,6 +10,47 @@ import { loadThaiGeoData, matchThaiProvinceName, getHeatColor } from "./atlas-ma
 import { escapeHtml, formatDisplayDate } from "./atlas-ui.js";
 
 const SPEED_OPTIONS = [1, 1.5, 2];
+const BGM_TRACKS = [
+  {
+    id: "none",
+    labelTh: "🔇 ปิดเพลง",
+    labelEn: "🔇 No music",
+    src: ""
+  },
+  {
+    id: "tears-of-joy",
+    labelTh: "Tears of Joy — อบอุ่น สดใส",
+    labelEn: "Tears of Joy — Warm & Bright",
+    src: "./assets/audio/tears-of-joy.mp3"
+  },
+  {
+    id: "old-letter",
+    labelTh: "Old Letter — โรแมนติก",
+    labelEn: "Old Letter — Romantic",
+    src: "./assets/audio/old-letter.mp3"
+  },
+  {
+    id: "my-little-prince",
+    labelTh: "My Little Prince — นุ่มสบาย",
+    labelEn: "My Little Prince — Soft & Cozy",
+    src: "./assets/audio/my-little-prince.mp3"
+  },
+  {
+    id: "wedding-01",
+    labelTh: "Wedding 01 — พิณ & เปียโน ละมุน",
+    labelEn: "Wedding 01 — Harp & Piano",
+    src: "./assets/audio/wedding-01.mp3"
+  },
+  {
+    id: "skyline",
+    labelTh: "Skyline — เชลโล & เปียโน",
+    labelEn: "Skyline — Cello & Piano",
+    src: "./assets/audio/skyline.mp3"
+  }
+];
+const BGM_STORAGE_KEY = "gy_replay_bgm_track";
+const BGM_VOLUME = 0.45;
+const BGM_PREVIEW_VOLUME = 0.42;
 
 const state = {
   isOpen: false,
@@ -21,6 +62,24 @@ const state = {
   endDate: "",
   currentIndex: -1,
   speedIdx: 0,
+
+  musicEnabled: true,
+  selectedTrackId: (() => {
+    try {
+      const saved = localStorage.getItem(BGM_STORAGE_KEY);
+      if (saved && BGM_TRACKS.some(tr => tr.id === saved)) return saved;
+    } catch (e) {}
+    return "tears-of-joy";
+  })(),
+  isPreviewingBgm: false,
+  isMuted: false,
+  bgmAudio: null,
+  bgmSrcLoaded: "",
+  bgmFadeRafId: null,
+  bgmFadeTimeoutId: null,
+  bgmWantPlaying: false,
+  bgmPlayToken: 0,
+
   lastHeadingDeg: 0,
   lastIdleMode: "wiggle", // "wiggle" | "orbit"
   runToken: 0,
@@ -171,6 +230,216 @@ function cancelPlaybackTimers() {
 }
 
 // ============================================================================
+// Background Music Controller (Multi-Track + Smooth Fade + Instant Pause)
+// ============================================================================
+function saveTrackId(trackId) {
+  try { localStorage.setItem(BGM_STORAGE_KEY, trackId); } catch (e) {}
+}
+
+function getSelectedTrack() {
+  return BGM_TRACKS.find(tr => tr.id === state.selectedTrackId) || BGM_TRACKS[0];
+}
+
+function ensureBgmAudio(src = "") {
+  if (!state.bgmAudio) {
+    const audio = new Audio();
+    audio.loop = true;
+    audio.preload = "metadata";
+    audio.volume = 0;
+    audio.addEventListener("error", () => {
+      if (state.isPreviewingBgm) {
+        state.isPreviewingBgm = false;
+        syncPreviewButtonUI();
+      }
+      if (state.bgmSrcLoaded) {
+        showToast(rt("replayMusicLoadError", "ไม่พบไฟล์เพลงนี้ใน assets/audio/", "Audio file not found in assets/audio/"));
+      }
+    });
+    state.bgmAudio = audio;
+  }
+
+  if (src && state.bgmSrcLoaded !== src) {
+    stopBgmFade();
+    state.bgmAudio.pause();
+    state.bgmAudio.src = src;
+    state.bgmAudio.load();
+    state.bgmSrcLoaded = src;
+  }
+  return state.bgmAudio;
+}
+
+function stopBgmFade() {
+  if (state.bgmFadeRafId) {
+    cancelAnimationFrame(state.bgmFadeRafId);
+    state.bgmFadeRafId = null;
+  }
+  if (state.bgmFadeTimeoutId) {
+    clearTimeout(state.bgmFadeTimeoutId);
+    state.bgmFadeTimeoutId = null;
+  }
+}
+
+function fadeBgmVolume(targetVol, durationMs = 1200, onDone = null) {
+  const audio = state.bgmAudio;
+  if (!audio) {
+    if (typeof onDone === "function") onDone();
+    return;
+  }
+  stopBgmFade();
+
+  const dur = Math.max(80, durationMs);
+  const startVol = audio.volume;
+  const startTime = performance.now();
+  let finished = false;
+
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    stopBgmFade();
+    audio.volume = Math.max(0, Math.min(1, targetVol));
+    if (typeof onDone === "function") onDone();
+  };
+
+  const tick = (now) => {
+    if (finished) return;
+    const t = Math.max(0, Math.min(1, (now - startTime) / dur));
+    audio.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * t));
+    if (t < 1) {
+      state.bgmFadeRafId = requestAnimationFrame(tick);
+    } else {
+      finish();
+    }
+  };
+
+  state.bgmFadeRafId = requestAnimationFrame(tick);
+  // กันกรณี rAF หน่วง ทำให้ onDone (เช่น audio.pause()) ยังทำงานได้ทัน
+  state.bgmFadeTimeoutId = setTimeout(finish, dur + 80);
+}
+
+function startBgmPlayback(resetTime = false, isPreview = false) {
+  const track = getSelectedTrack();
+  state.musicEnabled = Boolean(track && track.src);
+  if (!state.musicEnabled) {
+    stopBgmPlayback();
+    return;
+  }
+
+  state.isPreviewingBgm = isPreview;
+  syncPreviewButtonUI();
+
+  const audio = ensureBgmAudio(track.src);
+  if (resetTime) {
+    try { audio.currentTime = 0; } catch (e) {}
+  }
+
+  state.bgmWantPlaying = true;
+  const playToken = ++state.bgmPlayToken;
+  const targetVol = isPreview ? BGM_PREVIEW_VOLUME : BGM_VOLUME;
+
+  audio.muted = isPreview ? false : state.isMuted;
+  audio.volume = 0;
+  stopBgmFade();
+
+  const onStarted = () => {
+    if (!state.bgmWantPlaying || playToken !== state.bgmPlayToken) {
+      audio.pause();
+      audio.volume = 0;
+      return;
+    }
+    if (isPreview || !state.isMuted) {
+      fadeBgmVolume(targetVol, isPreview ? 500 : 1500);
+    }
+  };
+
+  const p = audio.play();
+  if (p && typeof p.then === "function") {
+    p.then(onStarted).catch(() => {
+      if (playToken === state.bgmPlayToken && isPreview) {
+        state.isPreviewingBgm = false;
+        syncPreviewButtonUI();
+      }
+    });
+  } else {
+    onStarted();
+  }
+}
+
+function pauseBgmPlayback(immediate = false) {
+  state.bgmWantPlaying = false;
+  state.bgmPlayToken += 1;
+  state.isPreviewingBgm = false;
+  syncPreviewButtonUI();
+  stopBgmFade();
+
+  const audio = state.bgmAudio;
+  if (!audio) return;
+
+  if (immediate || audio.paused) {
+    audio.pause();
+    audio.volume = 0;
+    return;
+  }
+
+  fadeBgmVolume(0, 220, () => {
+    if (!state.bgmWantPlaying) {
+      audio.pause();
+    }
+  });
+}
+
+function stopBgmPlayback() {
+  state.bgmWantPlaying = false;
+  state.bgmPlayToken += 1;
+  state.isPreviewingBgm = false;
+  syncPreviewButtonUI();
+  stopBgmFade();
+
+  const audio = state.bgmAudio;
+  if (!audio) return;
+  audio.pause();
+  audio.volume = 0;
+  try { audio.currentTime = 0; } catch (e) {}
+}
+
+function renderMusicSelectOptions() {
+  const selectEl = state.overlayEl?.querySelector("#replayMusicSelect");
+  if (!selectEl) return;
+  const isEn = getLang() === "en";
+  selectEl.innerHTML = BGM_TRACKS.map(tr =>
+    `<option value="${escapeHtml(tr.id)}">${escapeHtml(isEn ? tr.labelEn : tr.labelTh)}</option>`
+  ).join("");
+  selectEl.value = state.selectedTrackId;
+  syncPreviewButtonUI();
+}
+
+function syncPreviewButtonUI() {
+  const btn = state.overlayEl?.querySelector("#replayPreviewTrackBtn");
+  if (!btn) return;
+  const track = getSelectedTrack();
+  const hasTrack = Boolean(track && track.src);
+  btn.disabled = !hasTrack;
+  btn.setAttribute("aria-pressed", String(state.isPreviewingBgm));
+  btn.title = state.isPreviewingBgm
+    ? rt("replayStopPreview", "หยุดฟังตัวอย่าง", "Stop preview")
+    : rt("replayPlayPreview", "ฟังตัวอย่างเพลง", "Preview track");
+  btn.innerHTML = state.isPreviewingBgm
+    ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`
+    : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"/></svg>`;
+}
+
+function syncMuteButtonUI() {
+  const btn = state.overlayEl?.querySelector("#replayMuteBtn");
+  if (!btn) return;
+  const showBtn = state.mode !== "setup" && state.musicEnabled;
+  btn.classList.toggle("hidden", !showBtn);
+  btn.classList.toggle("flex", showBtn);
+  btn.setAttribute("aria-pressed", String(state.isMuted));
+  btn.innerHTML = state.isMuted
+    ? `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`
+    : `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+}
+
+// ============================================================================
 // Overlay DOM Injection
 // ============================================================================
 function ensureOverlayDom() {
@@ -209,6 +478,9 @@ function ensureOverlayDom() {
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="replayMuteBtn" type="button" aria-label="Toggle Music"
+            class="replay-glass hidden w-8 h-8 rounded-full items-center justify-center text-[var(--text-primary)] hover:text-accent cursor-pointer">
+          </button>
           <button id="replaySpeedBtn" type="button"
             class="replay-glass hidden h-8 px-2.5 rounded-full text-[11px] font-num font-bold text-[var(--text-primary)] hover:text-accent cursor-pointer">
             1x
@@ -234,15 +506,15 @@ function ensureOverlayDom() {
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label id="replayStartLabel" for="replayStartDate"
-                class="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1"></label>
+                class="block text-xs font-semibold text-[var(--text-secondary)] mb-1"></label>
               <input id="replayStartDate" type="date"
-                class="w-full h-10 px-2.5 rounded-xl bg-surface/90 border border-[var(--border)] text-[var(--text-primary)] text-xs font-num [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+                class="replay-field w-full h-10 px-2.5 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] text-xs font-num [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
             </div>
             <div>
               <label id="replayEndLabel" for="replayEndDate"
-                class="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1"></label>
+                class="block text-xs font-semibold text-[var(--text-secondary)] mb-1"></label>
               <input id="replayEndDate" type="date"
-                class="w-full h-10 px-2.5 rounded-xl bg-surface/90 border border-[var(--border)] text-[var(--text-primary)] text-xs font-num [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
+                class="replay-field w-full h-10 px-2.5 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] text-xs font-num [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]" />
             </div>
           </div>
 
@@ -251,6 +523,19 @@ function ensureOverlayDom() {
           <div class="text-center py-2 px-3 rounded-xl bg-accentSoft/70 border border-[var(--accent)]/15">
             <p id="replayMatchSummary" class="text-xs font-semibold text-accent"></p>
             <p id="replayValidationMsg" class="hidden text-[11px] font-medium text-rose-500 mt-0.5"></p>
+          </div>
+
+          <div>
+            <label id="replayMusicSelectLabel" for="replayMusicSelect"
+              class="block text-xs font-semibold text-[var(--text-secondary)] mb-1"></label>
+            <div class="flex items-center gap-2">
+              <select id="replayMusicSelect"
+                class="replay-field flex-1 min-w-0 h-10 px-3 rounded-xl bg-white dark:bg-[#231926] border border-[var(--border)] text-[var(--text-primary)] text-xs sm:text-sm [color-scheme:light] dark:[color-scheme:dark] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]">
+              </select>
+              <button id="replayPreviewTrackBtn" type="button" aria-label="Preview track"
+                class="replay-field w-10 h-10 rounded-xl border border-[var(--border)] bg-white dark:bg-[#231926] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-accent disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center shrink-0 transition cursor-pointer">
+              </button>
+            </div>
           </div>
 
           <button id="replayStartBtn" type="button"
@@ -315,6 +600,42 @@ function ensureOverlayDom() {
   state.speedBtnEl.onclick = () => {
     state.speedIdx = (state.speedIdx + 1) % SPEED_OPTIONS.length;
     state.speedBtnEl.textContent = `${getSpeed()}x`;
+  };
+
+  el.querySelector("#replayMuteBtn").onclick = () => {
+    state.isMuted = !state.isMuted;
+    if (state.bgmAudio) {
+      state.bgmAudio.muted = state.isMuted;
+      if (!state.isMuted && (state.mode === "playing" || state.mode === "finale")) {
+        fadeBgmVolume(BGM_VOLUME, 400);
+      }
+    }
+    syncMuteButtonUI();
+  };
+
+  el.querySelector("#replayMusicSelect").addEventListener("change", (e) => {
+    const nextId = e.target.value;
+    state.selectedTrackId = nextId;
+    saveTrackId(nextId);
+    const track = getSelectedTrack();
+    state.musicEnabled = Boolean(track && track.src);
+    syncMuteButtonUI();
+
+    if (!state.musicEnabled) {
+      stopBgmPlayback();
+    } else if (state.isPreviewingBgm) {
+      startBgmPlayback(true, true);
+    } else {
+      syncPreviewButtonUI();
+    }
+  });
+
+  el.querySelector("#replayPreviewTrackBtn").onclick = () => {
+    if (state.isPreviewingBgm) {
+      stopBgmPlayback();
+    } else {
+      startBgmPlayback(true, true);
+    }
   };
 
   state.playPauseBtnEl.onclick = togglePlayPause;
@@ -389,6 +710,12 @@ function syncStaticCopy() {
   el.querySelector("#replayEndLabel").textContent = rt("replayEndDate", "ถึงวันที่", "To");
   el.querySelector("#replayStartBtnText").textContent = rt("replayStartBtn", "เริ่มเล่นความทรงจำ", "Play Replay");
   state.speedBtnEl.textContent = `${getSpeed()}x`;
+
+  const musicLabel = el.querySelector("#replayMusicSelectLabel");
+  if (musicLabel) {
+    musicLabel.textContent = rt("replayMusicSelectLabel", "เพลงประกอบ", "Background music");
+  }
+  renderMusicSelectOptions();
 }
 
 function renderPresetChips() {
@@ -489,6 +816,8 @@ function updateSetupPreview() {
 
 function showSetupPanel() {
   cancelPlaybackTimers();
+  stopBgmPlayback();
+  syncMuteButtonUI();
   state.mode = "setup";
   state.currentIndex = -1;
 
@@ -694,7 +1023,7 @@ function getIdleModeForIndex(idx) {
   return (currProv && prevProv && currProv === prevProv) ? "orbit" : "wiggle";
 }
 
-// SVG รถเก๋ง Top-Down โทนสีน้ำเงินสไตล์ Yaris Ativ (หัวรถชี้ไปทางขวา +X = 0 องศา)
+// SVG รถเก๋ง Top-Down สไตล์ Yaris Ativ (หัวรถชี้ไปทางขวา +X = 0 องศา)
 // idleMode: "" (กำลังวิ่ง), "wiggle" (ขยับโยก), "orbit" (ขับวนรอบหมุด)
 function createYarisAtivSvgMarkup(withBeam = false, idleMode = "") {
   const isIdle = idleMode === "wiggle" || idleMode === "orbit";
@@ -714,7 +1043,7 @@ function createYarisAtivSvgMarkup(withBeam = false, idleMode = "") {
 
   const headlightCls = isIdle ? `class="replay-car-headlights"` : "";
 
-    // 4e4f50 ตัวถัง, 3d4044 หลังคา, 2a1d0f กระจก
+  // 4e4f50 ตัวถัง, 3d4044 หลังคา, 2a1d0f กระจก
   const carBody = `
     ${exhaust}
     ${beam}
@@ -935,8 +1264,9 @@ function renderMemoryCard(trip, visitNumInProv) {
 
   const imgBtn = state.cardSlotEl.querySelector("#replayCardImgBtn");
   if (imgBtn && hasImage) {
-    imgBtn.onclick = () => {
-      if (state.mode === "playing") pauseReplay();
+    imgBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (state.mode === "playing") pauseReplay(true);
       openImageLightbox(trip.image, trip.place);
     };
   }
@@ -1054,6 +1384,8 @@ function animateCameraAndArc({ fromView, toView, arcD, duration, token, onDone }
       const nextPt = activePathNode.getPointAtLength(Math.min(pathLen, 2));
       const initDeg = getAngleDeg([startPt.x, startPt.y], [nextPt.x, nextPt.y]);
       const initInv = 1 / getScaleFromView(fromView);
+      glowPathSel.style("stroke-width", `${5.5 * initInv}px`);
+      mainPathSel.style("stroke-width", `${2.25 * initInv}px`);
       state.lastHeadingDeg = initDeg;
       runnerCarSel.attr(
         "transform",
@@ -1089,6 +1421,8 @@ function animateCameraAndArc({ fromView, toView, arcD, duration, token, onDone }
       state.lastHeadingDeg = headingDeg;
 
       const inv = 1 / getScaleFromView(state.currentView);
+      glowPathSel.style("stroke-width", `${5.5 * inv}px`);
+      mainPathSel.style("stroke-width", `${2.25 * inv}px`);
       runnerCarSel.attr(
         "transform",
         `translate(${pt.x},${pt.y}) scale(${inv}) rotate(${headingDeg.toFixed(1)})`
@@ -1276,12 +1610,15 @@ function startReplayPlayback() {
   clearMapVisuals();
   setCameraInstant(state.overviewView);
   updateControlsUI();
+  startBgmPlayback(true, false);
+  syncMuteButtonUI();
   playStep(0);
 }
 
-function pauseReplay() {
+function pauseReplay(immediateAudio = false) {
   if (state.mode !== "playing") return;
   cancelPlaybackTimers();
+  pauseBgmPlayback(immediateAudio);
   state.mode = "paused";
   if (state.currentIndex >= 0 && state.filteredTrips[state.currentIndex]) {
     const counts = computeProvCountsUpTo(state.currentIndex);
@@ -1299,6 +1636,7 @@ function togglePlayPause() {
     pauseReplay();
   } else if (state.mode === "paused") {
     state.mode = "playing";
+    startBgmPlayback(false, false);
     updateControlsUI();
     playStep(Math.min(state.currentIndex + 1, state.filteredTrips.length));
   } else if (state.mode === "finale") {
@@ -1311,6 +1649,8 @@ function jumpToStep(idx, shouldPause = true) {
   const clamped = Math.max(0, Math.min(idx, state.filteredTrips.length - 1));
   state.currentIndex = clamped;
   state.mode = shouldPause ? "paused" : "playing";
+  if (shouldPause) pauseBgmPlayback(true);
+  else startBgmPlayback(false, false);
 
   const trip = state.filteredTrips[clamped];
   const prov = getTripProv(trip);
@@ -1388,6 +1728,7 @@ export async function openTravelReplay({ trips = [], normalizeProvince } = {}) {
 export function closeTravelReplay() {
   if (!state.isOpen) return;
   cancelPlaybackTimers();
+  stopBgmPlayback();
   state.isOpen = false;
   state.mode = "setup";
   if (state.overlayEl) {
