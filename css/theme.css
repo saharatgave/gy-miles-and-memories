@@ -1192,19 +1192,6 @@ html[data-theme="dark"] .replay-label-billboard {
   transform: translate(-50%, calc(-100% - 28px));
 }
 
-/* สถานะปุ่ม Toggle 2D/3D ตอนเปิดใช้งาน 3D */
-.replay-tilt-btn.is-active {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: rgba(255, 255, 255, 0.92);
-  background: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.88));
-}
-
-html[data-theme="dark"] .replay-tilt-btn.is-active {
-  background: rgba(22, 16, 26, 0.92);
-  background: color-mix(in srgb, var(--accent) 18%, rgba(22, 16, 26, 0.9));
-}
-
 @media (prefers-reduced-motion: reduce) {
   #replayMapSvg,
   .replay-horizon-fog,
@@ -1396,23 +1383,14 @@ html[data-theme="dark"] .replay-drive-car {
   transform: translate(-50%, calc(-100% - 38px));
 }
 
-/* ไฮไลต์ปุ่มโหมด 3 ให้ต่างจากโหมดเอียงชัดเจน */
-.replay-tilt-btn.is-drive,
-html[data-theme="dark"] .replay-tilt-btn.is-drive {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 42%, transparent);
-}
-
-/* เข็มทิศจิ๋ว (แสดงเฉพาะโหมด Drive ระหว่างเล่น/Pause) */
+/* เข็มทิศ (แสดงเฉพาะโหมด Drive ระหว่างเล่น/Pause) */
 .replay-compass {
   position: absolute;
   top: calc(max(14px, env(safe-area-inset-top)) + 44px);
   right: 16px;
   z-index: 9;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 9999px;
   display: flex;
   align-items: center;
@@ -1427,30 +1405,18 @@ html[data-theme="dark"] .replay-tilt-btn.is-drive {
 
 .replay-compass-needle {
   position: relative;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   transform: rotateZ(var(--compass-rot, 0deg));
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.22));
   will-change: transform;
 }
 
 .replay-compass-needle.is-rot-smooth {
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.replay-compass-n {
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  transform: translateX(-50%) rotateZ(calc(var(--compass-rot, 0deg) * -1));
-  font-size: 7.5px;
-  font-weight: 800;
-  line-height: 1;
-  color: #ef4444;
-  text-shadow: 0 0 3px var(--bg-surface);
-  transform-origin: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1603,6 +1569,68 @@ html[data-theme="dark"] .replay-label-billboard::after {
 @media (prefers-reduced-motion: reduce) {
   .replay-label-billboard {
     animation: none;
+    transition: none;
+  }
+}
+
+/* ============================================================================
+   3-Mode Toggle Button (#replayTiltBtn) — Match Sibling Replay Buttons
+   ============================================================================ */
+.replay-tilt-btn {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+/* โหมด 2 (Tilt): คงกรอบ glass เดิม แต่แตะสีธีมจางๆ ให้รู้ว่าเปิดอยู่ */
+.replay-tilt-btn.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.88));
+}
+
+html[data-theme="dark"] .replay-tilt-btn.is-active {
+  background: rgba(22, 16, 26, 0.92);
+  background: color-mix(in srgb, var(--accent) 18%, rgba(22, 16, 26, 0.9));
+}
+
+/* โหมด 3 (Drive): ปุ่มสีธีมทึบ ไอคอนขาว (สไตล์เดียวกับ Play/Pause) */
+.replay-tilt-btn.is-drive,
+html[data-theme="dark"] .replay-tilt-btn.is-drive {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+/* Hover เฉพาะเครื่องที่มีเมาส์ (กัน hover ค้างบนมือถือ) */
+@media (hover: hover) {
+  /* โหมด 1 (Flat): เปลี่ยนเฉพาะสีไอคอนเป็น --accent เหมือน Mute / 1x / ✕ เป๊ะ */
+  .replay-tilt-btn:hover {
+    color: var(--accent);
+  }
+
+  /* โหมด 2 (Tilt): พื้นทินต์สีธีมเข้มขึ้นนิดเดียว ให้รู้ว่ากำลังชี้เมาส์อยู่ */
+  .replay-tilt-btn.is-active:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(255, 255, 255, 0.96);
+    background: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.9));
+  }
+
+  html[data-theme="dark"] .replay-tilt-btn.is-active:hover {
+    background: rgba(34, 22, 38, 0.95);
+    background: color-mix(in srgb, var(--accent) 26%, rgba(22, 16, 26, 0.9));
+  }
+
+  /* โหมด 3 (Drive): คงไอคอนขาว + ลด opacity เบาๆ เหมือนปุ่ม Play/Pause */
+  .replay-tilt-btn.is-drive:hover,
+  html[data-theme="dark"] .replay-tilt-btn.is-drive:hover {
+    color: #ffffff;
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replay-tilt-btn {
     transition: none;
   }
 }

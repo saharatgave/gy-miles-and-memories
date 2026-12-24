@@ -660,10 +660,15 @@ function ensureOverlayDom() {
       <!-- Mini North Compass (Drive Mode Only) -->
       <div id="replayCompass" class="replay-compass replay-glass hidden pointer-events-none" aria-label="Compass North">
         <div id="replayCompassNeedle" class="replay-compass-needle">
-          <span class="replay-compass-n">N</span>
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 4.5 15 12H9l3-7.5Z" fill="#ef4444" />
-            <path d="M12 19.5 9 12h6l-3 7.5Z" fill="currentColor" opacity="0.32" />
+          <svg class="w-8 h-8 block" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <!-- ปลายทิศเหนือ (สีแดง 2 เฉดให้ดูมีมิติ) -->
+            <path d="M12 1.5 L12 12 H7.5 Z" fill="#ef4444" />
+            <path d="M12 1.5 L16.5 12 H12 Z" fill="#dc2626" />
+            <!-- ปลายทิศใต้ (ปรับสีตามธีมอัตโนมัติ) -->
+            <path d="M12 22.5 L7.5 12 H12 Z" fill="currentColor" opacity="0.58" />
+            <path d="M12 22.5 L12 12 H16.5 Z" fill="currentColor" opacity="0.36" />
+            <!-- หมุดกลางเข็ม -->
+            <circle cx="12" cy="12" r="1.7" fill="var(--bg-surface)" />
           </svg>
         </div>
       </div>
@@ -687,7 +692,7 @@ function ensureOverlayDom() {
             class="replay-glass hidden w-8 h-8 rounded-full items-center justify-center text-[var(--text-primary)] hover:text-accent cursor-pointer">
           </button>
           <button id="replayTiltBtn" type="button" aria-label="Toggle tilted view" aria-pressed="false"
-            class="replay-glass replay-tilt-btn w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-primary)] hover:text-accent cursor-pointer transition shrink-0">
+            class="replay-glass replay-tilt-btn w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0">
           </button>
           <button id="replaySpeedBtn" type="button"
             class="replay-glass hidden h-8 px-2.5 rounded-full text-[11px] font-num font-bold text-[var(--text-primary)] hover:text-accent cursor-pointer">
