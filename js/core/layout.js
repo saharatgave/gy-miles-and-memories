@@ -66,7 +66,7 @@ export function updateLoveDaysBadge(annivDateStr) {
 
   // 1. คำนวณจำนวนวันรวม
   const totalDays = Math.max(1, Math.floor((today - start) / (1000 * 60 * 60 * 24)));
-  const daysOnlyText = `♥ ${totalDays.toLocaleString()} ${t("daysUnit")}`;
+  const daysOnlyText = `${totalDays.toLocaleString()} ${t("daysUnit")}`;
 
   // 2. คำนวณ ปี เดือน วัน แบบปฏิทินจริง
   let years = today.getFullYear() - start.getFullYear();
@@ -90,25 +90,32 @@ export function updateLoveDaysBadge(annivDateStr) {
   if (days > 0 || parts.length === 0) {
     parts.push(isEn ? `${days}${t("dayShortUnit")}` : `${days} ${t("dayShortUnit")}`);
   }
-  const ymdText = `♥ ${parts.join(" ")}`;
+  const ymdText = parts.join(" ");
 
-  // 3. แสดงผลและผูก Event Hover / Tap
+  // 3. อัปเดตเฉพาะข้อความใน #loveDaysText เพื่อไม่ให้ทับไอคอนหัวใจ SVG
+  const textEl = badge.querySelector("#loveDaysText");
+  const setText = (str) => {
+    if (textEl) textEl.textContent = str;
+    else badge.textContent = `♥ ${str}`;
+  };
+
   badge.dataset.ymd = ymdText;
   badge.dataset.days = daysOnlyText;
-  badge.title = daysOnlyText;
-  badge.textContent = ymdText;
+  badge.title = `♥ ${daysOnlyText}`;
+  setText(ymdText);
   badge.classList.add("cursor-pointer", "select-none");
 
   badge.onmouseenter = () => {
-    badge.textContent = badge.dataset.days;
+    setText(badge.dataset.days);
   };
   badge.onmouseleave = () => {
-    badge.textContent = badge.dataset.ymd;
+    setText(badge.dataset.ymd);
   };
-  badge.onclick = () => {
-    badge.textContent = (badge.textContent === badge.dataset.ymd)
-      ? badge.dataset.days
-      : badge.dataset.ymd;
+  badge.onclick = (e) => {
+    e.preventDefault();   // กันเบราว์เซอร์เปิดลิงก์ href="index.html"
+    e.stopPropagation();  // กันคลิกส่งต่อขึ้นไปหาแท็ก <a> ด้านนอก
+    const current = textEl ? textEl.textContent : "";
+    setText(current === badge.dataset.ymd ? badge.dataset.days : badge.dataset.ymd);
   };
 }
 
@@ -306,8 +313,10 @@ export function initSharedLayout({
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 md:flex-initial">
           <!-- Brand Logo -->
           <a href="index.html" class="flex items-center gap-2.5 min-w-0 group">
-            <span class="w-9 h-9 md:w-10 md:h-10 rounded-full bg-accentSoft text-accent border border-[var(--accent)]/25 flex items-center justify-center shrink-0 font-num font-extrabold text-lg md:text-xl leading-none group-hover:scale-105 transition-transform">
-              ♥
+            <span class="w-9 h-9 md:w-10 md:h-10 rounded-full bg-accentSoft text-accent border border-[var(--accent)]/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <svg class="w-[18px] h-[18px] md:w-5 md:h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
             </span>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 sm:gap-2">
@@ -316,8 +325,11 @@ export function initSharedLayout({
                 </span>
                 ${showLoveBadge ? `
                   <span id="loveDaysBadge"
-                    class="font-num text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-accentSoft text-accent shrink-0 whitespace-nowrap">
-                    ♥ ...
+                    class="font-num text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-accentSoft text-accent inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                    <svg class="w-[11px] h-[11px] sm:w-3 sm:h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                    </svg>
+                    <span id="loveDaysText">...</span>
                   </span>
                 ` : ""}
               </div>
