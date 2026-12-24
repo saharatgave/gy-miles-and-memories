@@ -1004,3 +1004,605 @@ html[data-theme="dark"] #replayPreviewTrackBtn:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* ============================================================================
+   Travel Replay — CSS Perspective (2.5D) & Google Maps Style Toggle
+   ============================================================================ */
+.replay-frame {
+  --replay-perspective: 900px; /* ระยะสายตา (700px = มิติพุ่งแรง / 1100px = นุ่มนวล) */
+  --replay-tilt-deg: 46deg; /* มุมเอียง (แนะนำช่วง 38deg–54deg — ยิ่งมากยิ่งเหมือนมองแนวราบแบบ GPS) */
+  --replay-finale-tilt-deg: 26deg;
+  --replay-tilt-scale: 1.16;
+  --replay-origin-x: 50%;
+  --replay-origin-y: 41%;
+  --replay-vp-y: 26%; /* จุดรวมสายตา (18% = เห็นความลึกด้านหลังชัดขึ้น / 35% = บาลานซ์) */
+}
+
+/* ============================================================================
+   Travel Replay — Shared 3D World Plane (#replayMapSvg + HTML Z-Stack Car)
+   ============================================================================ */
+.replay-frame {
+  --replay-perspective: 900px;
+  --replay-tilt-deg: 46deg;
+  --replay-finale-tilt-deg: 26deg;
+  --replay-tilt-scale: 1.16;
+  --replay-origin-x: 50%;
+  --replay-origin-y: 41%;
+  --replay-vp-y: 26%;
+
+  /* ระยะความสูงต่อชั้นของรถ (โหมดแบน = 0px, โหมดเอียง = 1px) */
+  --car-z-step: 0px;
+
+  /* โทนสีรถ Yaris Ativ (แก้ได้ตรงนี้จุดเดียว) */
+  --car-undercarriage: #1e2022;
+  --car-skirt: #313438;
+  --car-body-dark: #3d4044;
+  --car-body: #4e4f50;
+  --car-mirror: #3d4044;
+  --car-cabin: #2a1d0f;
+  --car-cabin-mid: #23190f;
+  --car-cabin-top: #1b140d;
+  --car-roof: #4e4f50;
+  --car-roof-top: #606266;
+  --car-shadow-soft: rgba(15, 23, 42, 0.24);
+  --car-shadow-core: rgba(15, 23, 42, 0.34);
+  --car-ground-rim: transparent;
+}
+
+html[data-theme="dark"] .replay-frame {
+  --car-shadow-soft: rgba(0, 0, 0, 0.56);
+  --car-shadow-core: rgba(0, 0, 0, 0.68);
+  /* วงแสงจางๆ ใต้รถ กันรถสีเทาเข้มกลืนกับพื้นหลังโหมดมืด */
+  --car-ground-rim: rgba(255, 255, 255, 0.26);
+}
+
+.replay-frame.is-3d {
+  --car-z-step: 1px;
+}
+
+.replay-frame.is-3d.is-finale {
+  --car-z-step: 0.65px;
+}
+
+/* โหมดที่ 3: GMap / Drive (เอียงชัน + มองไกลข้างหน้ามากขึ้น) */
+.replay-frame.is-3d.is-drive {
+  --replay-perspective: 820px; /* 680px (พุ่งลึกแรง) – 950px (ละมุนดูสบายตา) */
+  --replay-tilt-deg: 56deg; /* 52deg–62deg (ยิ่งสูงยิ่งมองแนวราบเหมือนถนนยาวไปขอบฟ้า) */
+  --replay-tilt-scale: 1.24;
+  --replay-vp-y: 20%;
+}
+
+.replay-frame.is-3d.is-drive.is-finale {
+  --replay-perspective: 900px;
+  --replay-tilt-deg: 26deg;
+  --replay-tilt-scale: 1.03;
+  --replay-vp-y: 26%;
+}
+
+/* เลเยอร์หมุนซ้าย–ขวา (Heading-up) แยกจาก #replayWorld3D เพื่อไม่ให้ transition หน่วงระหว่างวิ่ง */
+.replay-world-spin {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  transform-style: preserve-3d;
+  transform-origin: var(--replay-origin-x) var(--replay-origin-y);
+  transform: rotateZ(0deg);
+  will-change: transform;
+}
+
+.replay-world-spin.is-rot-smooth {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* สร้างมุมมอง Perspective ให้กรอบแผนที่ */
+#replayStage {
+  perspective: var(--replay-perspective);
+  perspective-origin: var(--replay-origin-x) var(--replay-vp-y);
+}
+
+/* แผ่นกระดาน 3D กลาง: ห้ามใส่ overflow: hidden / opacity < 1 / filter ที่ตัวนี้ */
+.replay-world-3d {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  transform-style: preserve-3d;
+  transform-origin: var(--replay-origin-x) var(--replay-origin-y);
+  transform: rotateX(0deg) scale(1);
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.replay-frame.is-3d .replay-world-3d {
+  transform: rotateX(var(--replay-tilt-deg)) scale(var(--replay-tilt-scale));
+}
+
+.replay-frame.is-3d.is-finale .replay-world-3d {
+  transform: rotateX(var(--replay-finale-tilt-deg)) scale(1.03);
+}
+
+/* วางแผนที่ SVG แนบระนาบฐาน Z = 0px */
+#replayMapSvg {
+  overflow: visible;
+  transform: translateZ(0px);
+}
+
+/* หมอกขอบฟ้าจางๆ เพิ่มมิติความลึกเมื่อเปิดโหมด 3D */
+.replay-horizon-fog {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  background:
+    linear-gradient(
+      to bottom,
+      var(--bg-page) 0%,
+      var(--bg-page) 14%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 95% 58% at 50% 0%,
+      color-mix(in srgb, var(--accent) 18%, transparent) 0%,
+      transparent 72%
+    );
+}
+
+.replay-frame.is-3d .replay-horizon-fog {
+  opacity: 0.78;
+}
+
+.replay-frame.is-3d.is-finale .replay-horizon-fog {
+  opacity: 0.42;
+}
+
+/* โหมด 3D: ซ่อนป้ายชื่อใน SVG (ที่เอียงตามพื้น) แล้วใช้ป้าย HTML ตั้งตรงแทน */
+.replay-frame.is-3d .replay-labels {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.replay-frame:not(.is-3d) .replay-label-billboard {
+  display: none;
+}
+
+.replay-label-billboard {
+  position: absolute;
+  left: var(--replay-origin-x);
+  top: var(--replay-origin-y);
+  transform: translate(-50%, calc(-100% - 20px));
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="dark"] .replay-label-billboard {
+  background: rgba(22, 16, 26, 0.88);
+  border-color: rgba(244, 114, 182, 0.26);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.replay-label-billboard.is-orbit {
+  transform: translate(-50%, calc(-100% - 28px));
+}
+
+/* สถานะปุ่ม Toggle 2D/3D ตอนเปิดใช้งาน 3D */
+.replay-tilt-btn.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.88));
+}
+
+html[data-theme="dark"] .replay-tilt-btn.is-active {
+  background: rgba(22, 16, 26, 0.92);
+  background: color-mix(in srgb, var(--accent) 18%, rgba(22, 16, 26, 0.9));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #replayMapSvg,
+  .replay-horizon-fog,
+  .replay-label-billboard {
+    transition: none;
+  }
+}
+
+/* ============================================================================
+   Yaris Ativ — HTML preserve-3d Z-Stack Car
+   ============================================================================ */
+.replay-car-3d-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  transform-style: preserve-3d;
+  /* ยกลอยพ้นระนาบ SVG เล็กน้อย กันรถจม/กะพริบบน Safari */
+  transform: translateZ(0.6px);
+}
+
+.replay-car-3d {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.replay-car-3d-inner {
+  position: relative;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+/* โหมดแบน: ปิด preserve-3d ชั่วคราว กัน Z-fighting บน Safari / มือถือ */
+.replay-frame:not(.is-3d) .replay-car-3d,
+.replay-frame:not(.is-3d) .replay-car-3d-inner {
+  transform-style: flat;
+}
+
+/* แต่ละแผ่นชั้นความสูงของตัวรถ (origin 0,0 ของ viewBox -28 -16 64 32 อยู่ที่กลางจุดพอดี) */
+.replay-car-slice {
+  position: absolute;
+  left: -28px;
+  top: -16px;
+  width: 64px;
+  height: 32px;
+  pointer-events: none;
+  backface-visibility: visible;
+  transform: translateZ(calc(var(--z-idx, 0) * var(--car-z-step)));
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* อัปเกรดแอนิเมชันโยกและขับวนให้ใช้ translate3d / rotateZ เพื่อไม่ให้ตัด preserve-3d */
+.replay-car-3d-inner.replay-car-wiggle {
+  animation: replayCarIdle3D 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.replay-car-3d-inner.replay-car-orbit {
+  animation: replayCarOrbit3D 3.4s linear infinite;
+}
+
+@keyframes replayCarIdle3D {
+  0%   { transform: translate3d(0px, 0px, 0px) rotateZ(0deg) scale3d(1, 1, 1); }
+  22%  { transform: translate3d(3.5px, -1.2px, 0px) rotateZ(-4deg) scale3d(1.035, 1.035, 1); }
+  48%  { transform: translate3d(0.8px, 1px, 0px) rotateZ(2.5deg) scale3d(0.99, 0.99, 1); }
+  74%  { transform: translate3d(-2.6px, -0.8px, 0px) rotateZ(-3deg) scale3d(1.025, 1.025, 1); }
+  100% { transform: translate3d(0px, 0px, 0px) rotateZ(0deg) scale3d(1, 1, 1); }
+}
+
+@keyframes replayCarOrbit3D {
+  from { transform: rotateZ(0deg) translate3d(0px, -9px, 0px); }
+  to   { transform: rotateZ(360deg) translate3d(0px, -9px, 0px); }
+}
+
+/* ดันป้ายชื่อ Billboard สูงขึ้นนิดหน่อยในโหมด 3D กันชนหลังคา/เสาครีบฉลาม */
+.replay-frame.is-3d .replay-label-billboard {
+  transform: translate(-50%, calc(-100% - 26px));
+}
+
+.replay-frame.is-3d .replay-label-billboard.is-orbit {
+  transform: translate(-50%, calc(-100% - 34px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replay-world-3d,
+  .replay-car-slice {
+    transition: none;
+  }
+  .replay-car-3d-inner.replay-car-wiggle,
+  .replay-car-3d-inner.replay-car-orbit {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   Travel Replay — Mode 3: GMap Drive (Rear 3/4 Yaris Ativ + Mini Compass)
+   ============================================================================ */
+
+/* ซ่อนรถ Z-Stack เดิมเมื่ออยู่ในโหมด Drive */
+.replay-frame.is-drive .replay-car-3d-layer {
+  display: none;
+}
+
+/* ตัวรถท้ายเฉียง (วางนอกกระดานเอียงเพื่อให้ตั้งตรงแบบ Chase Camera) */
+.replay-drive-car {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 58px;
+  margin-left: -34px;
+  margin-top: -33px;
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: 50% 62%;
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.32));
+  transition: opacity 0.28s ease;
+}
+
+html[data-theme="dark"] .replay-drive-car {
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.62));
+}
+
+.replay-drive-car.hidden {
+  display: none;
+}
+
+.replay-drive-car-inner {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 62%;
+  transform: rotateZ(var(--drive-lean, 0deg));
+  transition: transform 0.16s ease-out;
+}
+
+/* เอฟเฟกต์จอด/ชะลอ: ไฟเบรกแดงสว่าง + ตัวรถขยับเบาๆ มีชีวิตชีวา */
+.replay-drive-car-svg .drive-tail-glow {
+  opacity: 0.18;
+  transition: opacity 0.22s ease;
+}
+
+.replay-drive-car-svg .drive-tail-bar {
+  fill: #e11d48;
+  transition: fill 0.2s ease, filter 0.2s ease;
+}
+
+.replay-drive-car.is-braking .drive-tail-glow {
+  opacity: 0.85;
+}
+
+.replay-drive-car.is-braking .drive-tail-bar {
+  fill: #ff2d55;
+  filter: drop-shadow(0 0 4px rgba(255, 45, 85, 0.95));
+}
+
+.replay-drive-car.is-idle-wiggle .replay-drive-car-body {
+  animation: replayDriveIdle 2.3s ease-in-out infinite;
+  transform-origin: 50% 62%;
+}
+
+.replay-drive-car.is-idle-orbit .replay-drive-car-body {
+  animation: replayDriveOrbitSway 2.6s ease-in-out infinite;
+  transform-origin: 50% 62%;
+}
+
+@keyframes replayDriveIdle {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50%      { transform: translateY(-2.2px) scale(1.02); }
+}
+
+@keyframes replayDriveOrbitSway {
+  0%, 100% { transform: translateX(0px) rotateZ(0deg) translateY(0px); }
+  25%      { transform: translateX(-3px) rotateZ(-3.5deg) translateY(-1.6px); }
+  75%      { transform: translateX(3px) rotateZ(3.5deg) translateY(-1.6px); }
+}
+
+/* ดันป้ายชื่อ Billboard สูงขึ้นอีกนิดในโหมด Drive กันบังเสาครีบฉลาม */
+.replay-frame.is-3d.is-drive .replay-label-billboard {
+  transform: translate(-50%, calc(-100% - 34px));
+}
+
+.replay-frame.is-3d.is-drive .replay-label-billboard.is-orbit {
+  transform: translate(-50%, calc(-100% - 38px));
+}
+
+/* ไฮไลต์ปุ่มโหมด 3 ให้ต่างจากโหมดเอียงชัดเจน */
+.replay-tilt-btn.is-drive,
+html[data-theme="dark"] .replay-tilt-btn.is-drive {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+/* เข็มทิศจิ๋ว (แสดงเฉพาะโหมด Drive ระหว่างเล่น/Pause) */
+.replay-compass {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 44px);
+  right: 16px;
+  z-index: 9;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.replay-compass.hidden {
+  display: none;
+}
+
+.replay-compass-needle {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotateZ(var(--compass-rot, 0deg));
+  will-change: transform;
+}
+
+.replay-compass-needle.is-rot-smooth {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.replay-compass-n {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%) rotateZ(calc(var(--compass-rot, 0deg) * -1));
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1;
+  color: #ef4444;
+  text-shadow: 0 0 3px var(--bg-surface);
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replay-world-spin.is-rot-smooth,
+  .replay-compass-needle.is-rot-smooth,
+  .replay-drive-car-inner {
+    transition: none;
+  }
+  .replay-drive-car.is-idle-wiggle .replay-drive-car-body,
+  .replay-drive-car.is-idle-orbit .replay-drive-car-body {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   Travel Replay — Unified Cute Pill Province Label (All 3 Modes: Flat/Tilt/Drive)
+   ============================================================================ */
+
+/* ซ่อนป้าย <text> เดิมใน SVG ทุกโหมด เพื่อใช้ป้ายแคปซูลตัวเดียวกันทั้งหมด */
+.replay-frame .replay-labels,
+.replay-frame.is-3d .replay-labels {
+  display: none;
+}
+
+/* ระยะห่างเหนือตัวรถแยกตามโหมด (กันจุดห้อยชนหลังคารถ) */
+.replay-frame {
+  --billboard-gap: 30px;
+}
+
+.replay-frame.is-3d {
+  --billboard-gap: 34px;
+}
+
+.replay-frame.is-3d.is-drive {
+  --billboard-gap: 40px;
+}
+
+/* เปิดแสดงป้ายแคปซูลในทุกโหมด (รวมโหมดแบน Flat) */
+.replay-frame:not(.is-3d) .replay-label-billboard {
+  display: inline-flex;
+}
+
+/* ป้ายจังหวัดแคปซูลแบบน่ารัก (Light = ฟ้าพาสเทล) */
+.replay-label-billboard {
+  position: absolute;
+  left: var(--replay-origin-x);
+  top: var(--replay-origin-y);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 15px 5px 7px;
+  border-radius: 9999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid rgba(14, 165, 233, 0.28);
+  box-shadow:
+    0 8px 22px rgba(14, 165, 233, 0.18),
+    0 2px 6px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - var(--billboard-gap)));
+  transform-origin: 50% 100%;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: replayBillboardPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* กัน display: inline-flex ทับคลาส hidden ของ Tailwind */
+.replay-label-billboard.hidden,
+.replay-frame:not(.is-3d) .replay-label-billboard.hidden {
+  display: none;
+}
+
+/* Dark Mode = โทนพลัมเข้ม + ขอบชมพูโรสเรืองนุ่มๆ */
+html[data-theme="dark"] .replay-label-billboard {
+  background: rgba(34, 22, 38, 0.92);
+  border-color: rgba(244, 114, 182, 0.38);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.48),
+    0 0 14px rgba(244, 114, 182, 0.20);
+}
+
+/* วงกลมไอคอนหมุดสีธีมด้านซ้ายของชื่อจังหวัด */
+.replay-label-billboard::before {
+  content: "";
+  width: 21px;
+  height: 21px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: var(--accent);
+  /* background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E");
+  background-size: 13px 13px; */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  background-position: center;
+  box-shadow: 0 2px 6px rgba(14, 165, 233, 0.38);
+}
+
+html[data-theme="dark"] .replay-label-billboard::before {
+  box-shadow: 0 2px 8px rgba(244, 114, 182, 0.45);
+}
+
+/* จุดกลมจิ๋วด้านล่างป้าย เชื่อมสายตาลงมาที่ตัวรถ */
+.replay-label-billboard::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
+}
+
+html[data-theme="dark"] .replay-label-billboard::after {
+  border-color: #221626;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* ตอนรถขับวนจังหวัดเดิมซ้ำ (orbit): ดันป้ายสูงขึ้นหลบวงวิ่ง */
+.replay-label-billboard.is-orbit,
+.replay-frame.is-3d .replay-label-billboard.is-orbit {
+  transform: translate(-50%, calc(-100% - 38px));
+}
+
+.replay-frame.is-3d .replay-label-billboard.is-orbit {
+  transform: translate(-50%, calc(-100% - 42px));
+}
+
+.replay-frame.is-3d.is-drive .replay-label-billboard.is-orbit {
+  transform: translate(-50%, calc(-100% - 44px));
+}
+
+/* ท่าเด้งเข้าเบาๆ ตอนถึงจังหวัด (ใช้ scale แยกจาก transform เพื่อไม่ชนระยะแต่ละโหมด) */
+@keyframes replayBillboardPop {
+  0%   { opacity: 0; scale: 0.72; }
+  65%  { opacity: 1; scale: 1.06; }
+  100% { opacity: 1; scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replay-label-billboard {
+    animation: none;
+    transition: none;
+  }
+}
